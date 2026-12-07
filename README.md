@@ -185,12 +185,33 @@ article contracts: they stay with them and register through `register_report`,
 
 ### L5: partitioned v3 archive
 
-Planned.
+Generic Silver tables larger than one 64 MiB archive object, split into bounded Parquet shards. A
+partitioned catalogue (`catalog/v3/<sha256>.json`) holds the batch's v2 manifest and, for each
+table, one non-nullable integer partition column and the ordered inventory of its shards, each
+`(value, part, rows)` with its SHA-256 and size; the SHA-256 of that inventory identifies the
+partition set. Staging verifies the source file, ranks its rows in a disk-backed DuckDB
+workspace, writes each value's rows in ranges of `--rows-per-shard`, bisects any range whose
+file exceeds the byte budget, and checks that the shards hold exactly the original rows.
+Publication checks every shard and existing object before it writes, stores the shards under
+the archive's `parquet/v1/<sha256>.parquet` keys and the catalogue last. `PartitionCatalog`
+lists, searches and loads only the requested values of an exact catalogue and partition set,
+through the same verified cache. The archive command's `list` and `search` include partitioned
+tables with `--include-partitioned`. See
+[docs/partitioned-research-archive.md](docs/partitioned-research-archive.md).
 
 | Module | Contents | Extra |
 |---|---|---|
-| `data_platform_lakehouse.archive.partitioned` | schema version 3 manifests: partition sets, shards and `PartitionCatalog` | `duckdb` |
-| `data_platform_lakehouse.archive.partitioned_cli` | the partitioned-archive command | none |
+| `data_platform_lakehouse.archive.partitioned` | schema version 3 manifests: `Shard`, `PartitionedEntry`, `parse_partitioned`, `prepare_partitioned`, `publish_partitioned` and `PartitionCatalog` | `duckdb`, imported by `prepare_partitioned`; parsing, publication and loads need none |
+| `data_platform_lakehouse.archive.partitioned_cli` | the partitioned-data command: `archive` (a plan, or publication with `--apply`), `list`, `search` and `load` | none; `duckdb` for `archive` |
+
+The command runs as a module (`python -m data_platform_lakehouse.archive.partitioned_cli`); there
+is no console script. It keeps the lab's program name, `data-platform-lab partitioned-data`, so its
+usage, messages, exit statuses and JSON output are the lab's, and the archive command's default
+cache, `~/.cache/data-platform-lab/research`. Shard bytes, and with them partition-set and
+catalogue identities, depend on the DuckDB version; the lock's, 2.0.1, reproduces the lab's.
+`tests/test_archive_s3_live.py` publishes and loads both archives over a disposable
+S3-compatible service, such as a local MinIO; it runs only with `DPL_LAKEHOUSE_S3_LIVE=1` and
+`DPL_LAKEHOUSE_S3_ENDPOINT`.
 
 ### L6: Iceberg
 

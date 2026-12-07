@@ -238,7 +238,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                     datasets = catalog.search(args.query)
                 discovered = [entry.describe() for entry in datasets]
                 if args.include_partitioned:
-                    from data_platform_lakehouse.archive.partitioned import PartitionCatalog  # type: ignore[import-not-found]
+                    from data_platform_lakehouse.archive.partitioned import PartitionCatalog
 
                     partitions = PartitionCatalog(args.cache_root, store=archive)
                     if args.operation == "list":
