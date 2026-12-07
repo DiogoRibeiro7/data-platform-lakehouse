@@ -247,6 +247,42 @@ jobs:
           # L5 partitioned v3 archive: the duckdb extra.
 
           # L6 Iceberg: the iceberg extra.
+          import os
+
+          from data_platform_lakehouse.iceberg.catalog import IcebergCatalogConfig, build_catalog
+          from data_platform_lakehouse.iceberg.store import IcebergTableStore
+
+          iceberg_root = os.environ["RUNNER_TEMP"]
+          iceberg_config = IcebergCatalogConfig(
+              catalog_name="example",
+              postgres_dsn=f"sqlite:///{iceberg_root}/iceberg-{extra}.db",
+              warehouse=f"file://{iceberg_root}/iceberg-{extra}",
+              s3_endpoint="http://127.0.0.1:9",
+              s3_access_key_id="example-key",
+              s3_secret_access_key="example-secret",
+          )
+          if extra == "iceberg":
+              # PyIceberg's SQL catalogue in SQLite, with a local warehouse: PyIceberg accepts the
+              # arguments build_catalog passes, and the store round-trips a record.
+              import pyarrow
+
+              iceberg_tables = IcebergTableStore(build_catalog(iceberg_config))
+              iceberg_schema = pyarrow.schema([("event_id", pyarrow.string())])
+              iceberg_tables.ensure_table("analytics.events", iceberg_schema)
+              iceberg_tables.append(
+                  "analytics.events",
+                  pyarrow.Table.from_pylist([{"event_id": "smoke-1"}], schema=iceberg_schema),
+              )
+              assert iceberg_tables.row_count("analytics.events") == 1
+              assert iceberg_tables.contains_value("analytics.events", "event_id", "smoke-1")
+          else:
+              try:
+                  build_catalog(iceberg_config)
+              except RuntimeError as error:
+                  assert str(error) == "PyIceberg is required for analytical table storage", error
+                  assert isinstance(error.__cause__, ModuleNotFoundError), error.__cause__
+              else:
+                  raise AssertionError("build_catalog worked without PyIceberg")
 
           # L7 export and pinned source: the pyarrow extra.
 

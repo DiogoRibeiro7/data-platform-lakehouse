@@ -137,12 +137,20 @@ Planned.
 
 ### L6: Iceberg
 
-Planned.
+The lab's Iceberg layer, copied byte-for-byte: PyIceberg's SQL catalogue on PostgreSQL with the
+warehouse on S3-compatible storage, and a store that creates namespaces and tables idempotently,
+appends Arrow tables, counts rows and looks up values.
+[docs/iceberg-analytical-tables.md](docs/iceberg-analytical-tables.md) describes both. The lab's
+smoke command (`iceberg/cli.py`) stays in the lab with its local defaults;
+`tests/test_iceberg_integration.py` takes its steps offline, with a SQLite catalogue, and the
+[Iceberg integration workflow](.github/workflows/iceberg-integration.yml) runs them against
+disposable PostgreSQL and Garage containers. That live test runs only with its opt-in,
+`DPL_ICEBERG_LIVE=1`.
 
 | Module | Contents | Extra |
 |---|---|---|
-| `data_platform_lakehouse.iceberg.catalog` | the Iceberg catalogue configuration and its PyIceberg SQL catalogue on PostgreSQL with S3-compatible storage | `iceberg` |
-| `data_platform_lakehouse.iceberg.store` | the Iceberg table store | none |
+| `data_platform_lakehouse.iceberg.catalog` | `IcebergCatalogConfig` and `build_catalog`: the PyIceberg SQL catalogue on PostgreSQL with S3-compatible storage; PyIceberg is imported only when `build_catalog` runs | `iceberg` |
+| `data_platform_lakehouse.iceberg.store` | `IcebergTableStore`: namespaces, tables, appends, row counts and value lookups, on any catalogue with PyIceberg's methods | none |
 
 ### L7: export and pinned source
 
