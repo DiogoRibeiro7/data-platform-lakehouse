@@ -1,7 +1,199 @@
 # data-platform-lakehouse
 
-Raw mirrors, Silver curation, the content-addressed Parquet archive and Apache Iceberg tables
-for the data platform. Existing archive identities and hashes are preserved exactly.
+The storage layers of the data platform: the verified mirror of the public raw registry
+(Bronze), generic Silver curation, the content-addressed Parquet research archive with its
+catalogue, and Apache Iceberg tables. It builds on
+[`data-platform-core`](https://github.com/DiogoRibeiro7/data-platform-core) and reaches object
+storage through
+[`data-platform-connectors`](https://github.com/DiogoRibeiro7/data-platform-connectors); DuckDB,
+pyarrow and PyIceberg are optional extras.
 
-Status: repository bootstrap. The first version arrives through a pull request.
-Its design and the migration it belongs to are described in the [data-platform-lab architecture records](https://github.com/DiogoRibeiro7/data-platform-lab/tree/main/docs/architecture).
+Accepted dataset versions are immutable. An archived table is addressed by the SHA-256 of its
+bytes and is never replaced: a new vintage is a new version with its own identity. Every manifest
+version stays readable (v1, v2 for generic Silver tables and v3 for partitioned ones), so existing
+dataset hashes, catalogue identities, partition identities and historical artifacts remain valid.
+No Parquet dataset is converted to Iceberg automatically: Iceberg is used for tables where
+transactional management, schema evolution or snapshot queries give a demonstrated advantage.
+
+The code is being extracted from
+[`data-platform-lab`](https://github.com/DiogoRibeiro7/data-platform-lab) without its Git history,
+one pull request per area ([below](#modules)); [PROVENANCE.md](PROVENANCE.md) lists the source
+commit, the original path of every file and what changed. This is the scaffold: packaging, CI
+and the dependency rules, with no module moved yet. Its design and the migration it belongs to
+are described in the
+[data-platform-lab architecture records](https://github.com/DiogoRibeiro7/data-platform-lab/tree/main/docs/architecture).
+
+## Import direction
+
+| Package | May import |
+|---|---|
+| `data-platform-core` | the Python standard library only |
+| `data-platform-connectors` | core and DataExcept; each driver only in its own modules, as an optional extra |
+| `data-platform-lakehouse` (this) | core, connectors and DataExcept; each driver only in its own modules, as an optional extra |
+| `data-platform-access` | core, connectors, lakehouse |
+| `data-platform-pipelines` | core, connectors, lakehouse, access |
+
+The lakehouse never imports a higher platform package (`data_platform_access`,
+`data_platform_pipelines`), the private deployment repository (`data_platform`) or the lab, and
+reaches boto3 only through connectors. Package `__init__` modules import nothing, so importing a
+subpackage never loads a driver, and every import is absolute.
+[`tests/test_dependency_boundary.py`](tests/test_dependency_boundary.py) parses every module and
+fails on any import outside these rules, including imports inside functions, under
+`TYPE_CHECKING` and through `importlib`. The package holds no deployment data: no account,
+project, bucket or host names.
+
+## Extras
+
+| Extra | Installs | Used for |
+|---|---|---|
+| (none) | `data-platform-core` v0.2.0, `data-platform-connectors` v0.1.0 with its `s3` extra (boto3), `DataExcept` 1.2.0 | every module imports |
+| `duckdb` | `duckdb` >=2.0.1,<3.0 (locked at 2.0.1) | Silver curation and the v2 and v3 archives, which write and read Parquet through DuckDB |
+| `pyarrow` | `pyarrow` >=17.0.0 (locked at 26.0.1) | verified Parquet exports |
+| `iceberg` | `pyiceberg` 0.11.1 with its `pyarrow`, `s3fs` and `sql-postgres` extras, and `psycopg[binary]` >=3.2,<4.0 | Iceberg tables in the PostgreSQL-backed SQL catalogue on S3-compatible storage |
+
+All three extras are declared now, with the constraints `data-platform-lab` uses, so that the
+pull requests below add modules without changing the dependencies. Each module's extra is listed
+with its module. The `iceberg` extra adds psycopg 3 to PyIceberg's own extras: the lab's
+catalogue URI selects SQLAlchemy's psycopg 3 dialect (`postgresql+psycopg`), while PyIceberg's
+`sql-postgres` extra installs psycopg2.
+
+pip cannot resolve the `iceberg` extra on its own at the moment: connectors' `s3` extra allows
+the newest boto3, while s3fs pins aiobotocore, which supports only older botocore releases, and
+pip's backtracking gives up before it tries an older boto3. Poetry resolves it. With pip, add a
+boto3 bound that aiobotocore accepts (today `"boto3<1.43.118"`) or install with the lock's
+versions as constraints, as CI does.
+
+DuckDB writes the archive's Parquet files (`COPY ... (FORMAT PARQUET, COMPRESSION zstd)`), so
+their bytes depend on the DuckDB version. The lock keeps DuckDB 2.0.1 and pyarrow 26.0.1, the
+versions in the lab's lock, and a test that freezes a Parquet digest must run only under them.
+Existing identities are hashes of stored bytes and are only re-verified, so another version never
+invalidates them; it would only produce new, valid vintages.
+
+## Modules
+
+Each area arrives in its own pull request, and each pull request fills in its own subsection
+here. Nothing has moved yet.
+
+### L1: raw mirror (Bronze)
+
+Planned.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.raw.mirror` | content-addressed raw objects of the public registry: `RawPin`, `RawResolver`, `RawMirror`, `verify_raw_stream` and the verified raw cache | none |
+| `data_platform_lakehouse.raw.extensions` | the extension point for raw-contract resolvers | none |
+| `data_platform_lakehouse.raw.cli` | the raw-data command and `open_registry_mirror` | none |
+| `data_platform_lakehouse.raw.inventory` | the mirror inventory and its reconciliation | none |
+| `data_platform_lakehouse.raw.inventory_cli` | the inventory command | none |
+
+### L2: archive core
+
+Planned.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.archive.registry` | the model definitions registry and the archive's extension points | none |
+| `data_platform_lakehouse.archive.catalogue` | catalogue manifests (schema version 1), `DataCatalog`, `DatasetPin`, `TableEntry`, catalogue publication and the verified curated cache | none |
+| `data_platform_lakehouse.archive.models_v1` | the v1 model definitions, frozen, with their unit resolver; registered by a loader in `archive/__init__.py` | none |
+
+### L3: Silver curation
+
+Planned.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.curation.generic` | generic Silver curation of inventoried raw files: plans, receipts, recipe hashes and quality gates | `duckdb` |
+| `data_platform_lakehouse.curation.cli` | the curation command | none |
+
+### L4: generic v2 archive
+
+Planned.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.archive.generic` | schema version 2 manifests for generic Silver tables; their parser is registered by a loader in `archive/__init__.py` | `duckdb` |
+| `data_platform_lakehouse.archive.cli` | the archive command: list, search, load and plan | none |
+
+### L5: partitioned v3 archive
+
+Planned.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.archive.partitioned` | schema version 3 manifests: partition sets, shards and `PartitionCatalog` | `duckdb` |
+| `data_platform_lakehouse.archive.partitioned_cli` | the partitioned-archive command | none |
+
+### L6: Iceberg
+
+Planned.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.iceberg.catalog` | the Iceberg catalogue configuration and its PyIceberg SQL catalogue on PostgreSQL with S3-compatible storage | `iceberg` |
+| `data_platform_lakehouse.iceberg.store` | the Iceberg table store | none |
+
+### L7: export and pinned source
+
+Planned, after `data-platform-connectors` v0.2.0.
+
+| Module | Contents | Extra |
+|---|---|---|
+| `data_platform_lakehouse.parquet.export` | verified Parquet exports of query results | `pyarrow` |
+| `data_platform_lakehouse.archive.source` | source tables pinned to a catalogue version, for publication | none |
+
+## Installation
+
+Releases are annotated Git tags `vX.Y.Z` on `main`; there is no PyPI release
+([ADR 0002](https://github.com/DiogoRibeiro7/data-platform-lab/blob/main/docs/architecture/adr/0002-package-distribution.md)).
+No version is tagged yet. Depend on a tag once there is one, and your lockfile records the
+resolved commit. The package depends on `data-platform-core` and `data-platform-connectors` by Git
+tag as well, so installing it needs Git and access to GitHub, and a project that also depends on
+core or connectors must pin the same tags.
+
+Poetry:
+
+```toml
+[tool.poetry.dependencies]
+data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.1.0" }
+# or, with drivers as extras (any of duckdb, pyarrow, iceberg):
+# data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.1.0", extras = ["duckdb"] }
+```
+
+pip:
+
+```sh
+pip install "data-platform-lakehouse @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.1.0"
+pip install "data-platform-lakehouse[duckdb,iceberg] @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.1.0"
+```
+
+Python 3.11 to 3.14.
+
+## Compatibility with data-platform-lab
+
+The modules are copied, not rewritten: their imports point at `data_platform_core`,
+`data_platform_connectors` and this package, so the lab can turn each original module into a
+re-export
+([ADR 0004](https://github.com/DiogoRibeiro7/data-platform-lab/blob/main/docs/architecture/adr/0004-compatibility-layer.md)).
+Each pull request freezes the outputs of the lab's own code at the source commit (object keys,
+cache paths, manifest bytes and identities, reports and command output) in its own
+`tests/test_lab_compatibility_<area>.py`. `DiogoRibeiro7/data`, the public registry, stays
+verbatim wherever it appears, because it is hashed into identities and outputs.
+
+## Development
+
+```sh
+poetry sync --all-extras
+poetry run ruff check .
+poetry run ruff format --check .
+poetry run mypy src tests
+poetry run pytest -q
+```
+
+No test needs credentials, network access or a running service. CI runs the checks on Python
+3.11 to 3.14 on Linux and on Windows at both ends of that range, builds the wheel and sdist, and
+imports every module from the wheel in a clean environment, once without extras and once with
+each of `duckdb`, `pyarrow` and `iceberg`. A gitleaks scan checks every change for secrets.
+
+## Licence
+
+MIT, carried over with its copyright notice from `data-platform-lab`; see [LICENSE](LICENSE).
