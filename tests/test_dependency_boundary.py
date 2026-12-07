@@ -58,7 +58,8 @@ OPTIONAL_IMPORTS: dict[str, frozenset[str]] = {
     f"{PACKAGE}.iceberg.catalog": frozenset({"pyiceberg"}),
     #
     # L7 export and pinned source: pyarrow writes and re-reads the export
-    # (analytical/export.py:63).
+    # (analytical/export.py:63). archive.source imports no driver: connectors' Parquet reader
+    # imports pyarrow when a table is read (publishing/source.py:17).
     f"{PACKAGE}.parquet.export": frozenset({"pyarrow"}),
 }
 """Third-party top-level packages each named module may import, as an optional extra."""

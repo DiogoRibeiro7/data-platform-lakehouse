@@ -45,9 +45,9 @@ project, bucket or host names.
 
 | Extra | Installs | Used for |
 |---|---|---|
-| (none) | `data-platform-core` v0.2.0, `data-platform-connectors` v0.1.0 with its `s3` extra (boto3), `DataExcept` 1.2.0 | every module imports |
-| `duckdb` | `duckdb` >=2.0.1,<3.0 (locked at 2.0.1) | Silver curation and the v2 and v3 archives, which write and read Parquet through DuckDB |
-| `pyarrow` | `pyarrow` >=17.0.0 (locked at 26.0.1) | verified Parquet exports (L7, planned for 0.2.0) |
+| (none) | `data-platform-core` v0.2.0, `data-platform-connectors` v0.2.0 with its `s3` extra (boto3), `DataExcept` 1.2.0 | every module imports |
+| `duckdb` | `duckdb` >=2.0.1,<3.0 (locked at 2.0.1) | Silver curation and the v2 and v3 archives, which write and read Parquet through DuckDB; with `pyarrow`, the queries a Parquet export runs on the local analytical engine of `data-platform-connectors` |
+| `pyarrow` | `pyarrow` >=17.0.0 (locked at 26.0.1) | verified Parquet exports of query results, and reading pinned source tables through the Parquet reader of `data-platform-connectors` |
 | `iceberg` | `pyiceberg` 0.11.1 with its `pyarrow`, `s3fs` and `sql-postgres` extras, and `psycopg[binary]` >=3.2,<4.0 | Iceberg tables in the PostgreSQL-backed SQL catalogue on S3-compatible storage |
 
 All three extras use the constraints `data-platform-lab` uses. Each module's extra is listed
@@ -69,8 +69,8 @@ invalidates them; it would only produce new, valid vintages.
 
 ## Modules
 
-Each area below came from its own pull request (L1 to L6, released in 0.1.0); L7 is planned for
-0.2.0.
+Each area below came from its own pull request: L1 to L6 were released in 0.1.0, and L7 is
+unreleased, for 0.2.0.
 
 ### L1: raw mirror (Bronze)
 
@@ -230,12 +230,28 @@ disposable PostgreSQL and Garage containers. That live test runs only with its o
 
 ### L7: export and pinned source
 
-Planned for 0.2.0, after `data-platform-connectors` v0.2.0; not in 0.1.0.
+Query results to verified Parquet, and source tables pinned to an exact catalogue version for
+publication; both need `data-platform-connectors` v0.2.0. `export_parquet` runs one `SELECT` on an
+analytical engine (`AnalyticalEngine` of connectors: local DuckDB or MotherDuck), writes the result
+to a temporary `.<name>.partial` file beside the target, reads it back and compares its schema and
+canonical content SHA-256 with the result in memory; only then is the file renamed into place, so
+a reader never sees a partial or unverified file, and an existing file is never overwritten.
+`source_from_catalog` resolves exact catalogue and Parquet pins through `DataCatalog` (L2), from
+the verified cache or, with the `r2` backend, from the curated archive with the `curated-read`
+role, and reads the table in its contract's column order with connectors' `read_parquet_rows`.
+`resolve_pinned_source` raises a catalogue's refusal as a `PublicationError` with the same message.
+The provider commands of connectors take both functions by injection (`install_source_resolver`
+and `install_parquet_exporter`), so they never import the lakehouse; a composition root, such as
+the lab's entry point, installs them.
 
 | Module | Contents | Extra |
 |---|---|---|
-| `data_platform_lakehouse.parquet.export` | verified Parquet exports of query results | `pyarrow` |
-| `data_platform_lakehouse.archive.source` | source tables pinned to a catalogue version, for publication | none |
+| `data_platform_lakehouse.parquet.export` | `export_parquet`, its `ParquetExport` report and `ExportError` (a `PublicationError`) | `pyarrow`, imported by `export_parquet`; `duckdb` as well for connectors' local engine |
+| `data_platform_lakehouse.archive.source` | `source_from_catalog` and `resolve_pinned_source`; core's table contract (`SourceTable`, `canonical_sha256`) and connectors' `read_parquet_rows`, re-exported | `pyarrow`, imported by `read_parquet_rows` when a table is read; resolving pins needs none |
+
+The bytes of an exported file depend on the pyarrow version that writes it, and its content
+SHA-256 does not: it is a hash of the logical rows, independent of their order and of each
+driver's value types.
 
 ## Installation
 
