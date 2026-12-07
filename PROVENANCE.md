@@ -166,12 +166,50 @@ Stays in the lab: `research/definitions.py` (its builders and domain imports, `c
 
 ## L3: Silver curation
 
+The files were copied from the lab's `main` at `3c77d31` ("Merge pull request #183");
+`git diff d8ad4d5 3c77d31` changes none of them, nor their tests, document and pilot recipe. Line
+numbers on the right are the lab's.
+
+Import mapping:
+
+| Lab module | Here |
+|---|---|
+| `data_platform_lab.curation.generic` | `data_platform_lakehouse.curation.generic` |
+| `data_platform_lab.curation.generic_cli` | `data_platform_lakehouse.curation.cli` |
+| `data_platform_lab.research.inventory`, `.research.raw`, `.research.raw_cli` | `data_platform_lakehouse.raw.inventory`, `.raw.mirror`, `.raw.cli` (L1) |
+| `data_platform_lab.config.environment`, `.config.errors` | `data_platform_core.config.environment`, `.config.errors` |
+
 | File here | Original path at the source commit | Treatment |
 |---|---|---|
-| `src/data_platform_lakehouse/curation/generic.py` | `python/src/data_platform_lab/curation/generic.py` | planned |
-| `src/data_platform_lakehouse/curation/cli.py` | `python/src/data_platform_lab/curation/generic_cli.py` | planned |
-| tests | `python/tests/test_generic_curation.py`, `python/tests/test_generic_adapters.py` | planned |
-| documents and fixtures | `docs/generic-silver-curation.md`, `configs/generic-silver-pilot.json` | planned |
+| `src/data_platform_lakehouse/curation/generic.py` | `python/src/data_platform_lab/curation/generic.py` | copied: the two import lines (19-20) name `raw.inventory` and `raw.mirror`, and every other line is the lab's, at the same line number. DuckDB is still imported on first use through the module global `import_module` (lines 15 and 595), so the module imports without the `duckdb` extra and `read_plan` needs no driver. Unchanged, as the compatibility test checks: the v1 recipe, its 1 MiB limit and `recipe_sha256`, the SHA-256 of the recipe bytes (lines 122-184); every validation and quality-gate message; the three provider adapters and their 64 MiB limit; the settings and SQL sent to DuckDB (lines 546-550 and 598-599); the temporary directories, one for adapted rows (`<index>.jsonl`, lines 533 and 538) and one for staging in the output root (`<index>.parquet` and `manifest.json`, lines 604, 608 and 624); publication by hard link, which refuses other bytes under an existing name (`_publish`, lines 488-495); the table receipt and the manifest, with their keys in order (lines 560-583 and 610-619); the manifest's canonical encoding and identity (lines 620-621); and the `parquet/<sha256>.parquet` and `manifests/<sha256>.json` layout (lines 582 and 626). Kept deliberately: `DiogoRibeiro7/data` (line 613), the public registry, which every manifest records. `_count`, `_digest` and `_identifier`, which the lab's `research/partitioned.py` imports (L5), keep their names |
+| `src/data_platform_lakehouse/curation/cli.py` | `python/src/data_platform_lab/curation/generic_cli.py` | copied: the import lines (12-17, now 12-18) name core's `config.environment` and `config.errors`, `curation.generic`, `raw.cli`, `raw.inventory` and `raw.mirror`, and every line below moves down by one. Kept deliberately: the program name `data-platform-lab generic-curate` (line 22), which every usage and argument error carries, and the default cache root `~/.cache/dpl/raw` (line 30), the raw-data command's, so the lab's existing caches are reused. The module globals `open_registry_mirror` and `RawResolver` (patch targets), the `offline` and `r2` backends, both argument errors (lines 35 and 37), the plan JSON (lines 50-55), the exit statuses (2 for the configuration, 1 for any other failure, with the sanitised message of line 66) and the sorted JSON output are unchanged. The `__main__` branch (lines 70-71) is the lab's: it calls `main()` and, unlike `raw_cli`'s, imports nothing, because curation registers nothing that a script run would miss |
+
+`curation/__init__.py` is L0's, unchanged.
+
+Left in the lab: `curation/__init__.py`, whose docstring describes the lab's curated models; the
+umbrella command that runs `main` as `data-platform-lab generic-curate`
+(`python/src/data_platform_lab/cli/main.py`, lines 18 and 83); `orchestration/research_refresh.py`
+(line 11), which imports `curation.generic`; and the lab's GDP and ONS curation modules, domain
+code. `research/generic_archive.py` and `research/partitioned.py`, which import
+`curation.generic`, come with L4 and L5.
+
+Tests and fixtures:
+
+| File here | Original path at the source commit | Treatment |
+|---|---|---|
+| `tests/test_generic_curation.py` | `python/tests/test_generic_curation.py` | copied: the import lines (13-16) name `curation.cli`, `curation.generic`, `raw.inventory` and `raw.mirror`, in Ruff's order, and the patch target (line 160) is `data_platform_lakehouse.curation.cli.open_registry_mirror`. Its fixtures were already neutral |
+| `tests/test_generic_adapters.py` | `python/tests/test_generic_adapters.py` | copied, with type arguments for `mypy --strict`, which this repository runs on its tests and the lab only on `src`: the import lines (11-13, now 12-14) name `curation.generic`, `raw.inventory` and `raw.mirror`; `from typing import Any, cast` is added (line 8 here); `_run` takes `list[dict[str, object]]` columns and returns `list[tuple[object, ...]]` (lines 20 and 23), casts the receipt's tables (line 54) and annotates the rows it returns (line 58, now 59-61); `_col` returns `dict[str, object]` (line 61). No test changed. Its fixtures were already neutral |
+| `tests/test_lab_compatibility_curation.py` | - | new: byte-equality with the lab. The scenario code in the file (pasted verbatim) was run against the lab's `curation/generic.py` and `curation/generic_cli.py`, with its `research/inventory.py`, `research/raw.py` and `tables.py`, at the source commit (a `git archive` export of `python/src`, with DataExcept 1.2.0, DuckDB 2.0.1 and pyarrow 26.0.1) on Python 3.11, 3.12, 3.13 and 3.14, which agreed, and its results are frozen in 15 groups: the constants, patterns, adapter table and dataclasses; 10 plans, among them every format and type and the pilot recipe, with their `recipe_sha256`; 58 malformed or borderline recipes and their outcomes; the curation of each of 10 inputs (CSV, gzip CSV, Parquet, JSON, JSON lines, JSON-stat, a World Bank page, SDMX-CSV, an exact `BIGINT` through SDMX-CSV and every type through JSON) and of a batch of four tables, each with its receipt, manifest, the SQL sent to DuckDB (through a logging connection), the temporary directories and their files (through a recording `tempfile`), the output, a replay, and every table read back with its schema, rows and `canonical_sha256` (core's here); 21 quality-gate failures and 6 unresolvable or overlapping sources and outputs, with what each left behind; 10 runs over changed, replaced or removed immutable outputs; 5 `_publish` cases; 47 JSON-stat, 29 World Bank and 27 SDMX-CSV adapter cases; the typed conversion of 29 values to each type; header counts and cube positions; and 25 runs of the curation command (output, exit status, every `open_registry_mirror` call and mirror read, and the default cache root through a recording `RawResolver`), a script run, and the files the runs wrote. The Parquet bytes depend on the DuckDB version that writes them, and so do the manifests and receipts that record their digests: they are kept under each case's `with DuckDB 2.0.1` key and compared only under DuckDB 2.0.1, the lock's; everything else is compared with any version. The lakehouse modules gave the same values on Linux (Python 3.12, DuckDB 2.0.1), Parquet bytes included. All inputs are neutral, the mirror settings are fake values and no settings file is read |
+| `tests/fixtures/curation/` | - | new: the two binary inputs of the compatibility test, whose bytes the lab's tests generate at run time: `observations.csv.gz`, the gzip CSV of `python/tests/test_generic_curation.py` (line 60) with a zero modification time, and `observations.parquet`, written once by DuckDB 2.0.1 (one thread) from the statement of its `test_parquet_input` (lines 89-91). `.gitattributes` marks the directory `-text -diff` |
+| `tests/test_dependency_boundary.py` | - | unchanged: L0 already allows `duckdb` in `curation/generic.py` alone, for its import on first use (line 595) |
+
+Documents, recipe and CI:
+
+| File here | Original path at the source commit | Treatment |
+|---|---|---|
+| `docs/generic-silver-curation.md` | `docs/generic-silver-curation.md` | adapted: the introduction (lines 4-7) says "the frozen v1 GDP and ONS models" and "Version 1 catalogues of those models" for the lab's existing models and catalogue, and "a database or object store" for the lab's Neon and R2; the install step (lines 12-16) is this package's `duckdb` extra instead of the lab's `analytics` extra; the recipe path (line 27) is relative to this repository's root; the three `poetry run data-platform-lab generic-curate` commands (lines 32-35) run `python -m data_platform_lakehouse.curation.cli`, and a new paragraph says that the module keeps the lab command's usage and messages. The link to `generic-research-archive.md` (line 6) is kept; that document arrives with L4. Nothing else changed |
+| `configs/generic-silver-pilot.json` | `configs/generic-silver-pilot.json` | copied unchanged: it names two public canonical files of `DiogoRibeiro7/data` (`datasets/house-techno-origins-and-earnings-2026-12-01/raw/city_population.csv` and `datasets/nypd-murders-1939-2017-2026-12-03/raw/nypd_murders_1939_2017.csv`) and nothing deployed. The compatibility test plans it |
+| `.github/workflows/ci.yml` | - | the L3 section of the wheel import check, new: a recipe is planned without DuckDB; with the `duckdb` extra, a cached CSV is curated into the content-addressed layout (the identity is the SHA-256 of the manifest bytes, the manifest names `DiogoRibeiro7/data`, and the artifact is named by its SHA-256); without it, `curate` raises `ModuleNotFoundError` for `duckdb` and writes nothing; the command's `open_registry_mirror` is the raw-data command's |
 
 ## L4: generic v2 archive
 
