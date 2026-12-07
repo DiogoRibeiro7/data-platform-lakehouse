@@ -53,6 +53,20 @@ and removes the markers.
 
 <!-- L2 archive core: archive.registry, archive.catalogue, archive.models_v1 and its loader -->
 
+- Added: `archive.registry`, the model definitions registry and the archive's extension points
+  (`MODELS`, `MANIFEST_PARSERS`, `COMMANDS`); `archive.catalogue`, v1 catalogue manifests,
+  `publish_catalogue`, `DataCatalog`, `DatasetPin`, `TableEntry` and the verified cache; and
+  `archive.models_v1`, the 13 v1 model definitions with their unit resolver.
+- Differs from data-platform-lab: the v1 model definitions are frozen literals rather than built
+  from curation and serving code, and `data_platform_lakehouse.archive` registers them through
+  a loader on the first lookup, as the lab's package root does for its own; nothing is registered
+  at import. With no version 2 parser registered yet, a schema version 2 manifest is refused as an
+  invalid v1 manifest.
+- Kept from data-platform-lab: canonical manifest bytes and identities, the `catalog/v1`,
+  `catalog/v2` and `parquet/v1` keys, the budgets, the `publish_catalogue` report, the
+  `.research-` temporary files, every message, the v1 family names, `DiogoRibeiro7/data` and the
+  definitions' Gold relations; `tests/test_lab_compatibility_archive.py` freezes them.
+
 <!-- L3 Silver curation: curation.generic, curation.cli -->
 
 <!-- L4 generic v2 archive: archive.generic, archive.cli and the manifest-parser loader -->

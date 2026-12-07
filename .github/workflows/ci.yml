@@ -239,6 +239,15 @@ jobs:
           assert mirror.bucket == "example-mirror"
 
           # L2 archive core: no extra.
+          # The archive registers its frozen v1 model definitions on the first lookup, and the
+          # catalogue's canonical encoding (whose SHA-256 is a catalogue's identity) is the lab's.
+          from data_platform_lakehouse.archive import catalogue as archive_catalogue
+          from data_platform_lakehouse.archive import models_v1
+          from data_platform_lakehouse.archive import registry as archive_registry
+
+          assert dict(archive_registry.definitions()) == models_v1.DEFINITIONS
+          assert len(models_v1.DEFINITIONS) == 13
+          assert archive_catalogue.canonical({"b": 1, "a": [None]}) == b'{"a":[null],"b":1}\n'
 
           # L3 Silver curation: the duckdb extra.
 

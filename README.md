@@ -100,13 +100,37 @@ and the lab's default cache, `~/.cache/dpl/raw`, so existing caches are reused.
 
 ### L2: archive core
 
-Planned.
-
 | Module | Contents | Extra |
 |---|---|---|
 | `data_platform_lakehouse.archive.registry` | the model definitions registry and the archive's extension points | none |
 | `data_platform_lakehouse.archive.catalogue` | catalogue manifests (schema version 1), `DataCatalog`, `DatasetPin`, `TableEntry`, catalogue publication and the verified curated cache | none |
 | `data_platform_lakehouse.archive.models_v1` | the v1 model definitions, frozen, with their unit resolver; registered by a loader in `archive/__init__.py` | none |
+
+A catalogue is an immutable manifest, identified by the SHA-256 of its canonical JSON bytes and
+published only after every table it names is archived under the SHA-256 of its own bytes
+(`catalog/v1/<sha256>.json`, `parquet/v1/<sha256>.parquet`). An article depends on one exact
+catalogue and table (`DatasetPin`), never on a latest pointer. `DataCatalog` lists and searches
+the catalogues in a local cache and, optionally, an archive (any `BlobStore`; S3 reads are
+bounded), and loads a pinned table into the cache after checking its size and SHA-256. The
+offline cache wins, and a corrupt cached file is reported, never silently replaced.
+
+Every v1 manifest is checked against the registered model definitions. The archive registers its
+own frozen v1 table (`models_v1`, 13 definitions in the `gdp-resilience` and `ons-pay` families)
+on the first lookup, so importing a module registers nothing; a composition root may register
+more definitions through `registry.register_definitions`, and registering the same definitions
+again is a no-op.
+
+```python
+from pathlib import Path
+
+from data_platform_connectors.object_storage.local import LocalBlobStore
+from data_platform_lakehouse.archive.catalogue import DataCatalog
+
+catalog = DataCatalog(Path(".cache/research"), store=LocalBlobStore("archive"))
+entry = catalog.search("weekly pay")[0]
+resolved = catalog.load(entry.pin(("pay_year", "median_area_weekly_pay_gbp")))
+print(resolved.path, resolved.describe()["catalog_sha256"])
+```
 
 ### L3: Silver curation
 
