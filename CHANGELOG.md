@@ -84,6 +84,23 @@ and removes the markers.
 
 <!-- L4 generic v2 archive: archive.generic, archive.cli and the manifest-parser loader -->
 
+- Added: `archive.generic`, schema version 2 catalogue manifests for generic Silver batches
+  (`prepare_generic_manifest`, `from_generic` and `parse_generic_manifest`), which bind a curated
+  batch to its trusted inputs, recheck its Parquet in DuckDB (the `duckdb` extra, imported on
+  first use) and attribute every source; `archive.cli`, the archive command (`list`, `search`,
+  `load`, `archive-generic`) and the tables through which higher layers register operations; the
+  loader in `data_platform_lakehouse.archive` that registers the version 2 parser on the first
+  lookup, so a schema version 2 manifest is parsed as one; and `docs/generic-research-archive.md`.
+- Differs from data-platform-lab: the command is a module, run with `python -m`; there is no
+  console script. The lakehouse registers none of the lab's other operations (`models`,
+  `archive-gdp`, `archive-ons`, `resolve`), and `--include-partitioned` needs the partitioned
+  archive (L5).
+- Kept from data-platform-lab: v2 manifest bytes, key order and identities, the `vintage_sha256`
+  binding, the pinned metadata URLs, every message, the command's options, exit statuses and JSON
+  output, its default cache `~/.cache/data-platform-lab/research`, and `DiogoRibeiro7/data`;
+  `tests/test_lab_compatibility_generic_archive.py` freezes them, the curated Parquet under
+  DuckDB 2.0.1.
+
 <!-- L5 partitioned v3 archive: archive.partitioned, archive.partitioned_cli -->
 
 <!-- L6 Iceberg: iceberg.catalog, iceberg.store -->

@@ -77,6 +77,7 @@ INIT_IMPORTS: frozenset[tuple[str, str]] = frozenset(
         (f"{PACKAGE}.archive", f"{PACKAGE}.archive.models_v1"),
         #
         # L4 generic v2 archive: the loader that registers the v2 manifest parser.
+        (f"{PACKAGE}.archive", f"{PACKAGE}.archive.generic"),
     )
 )
 """What a package ``__init__`` may import; every other one imports nothing."""
