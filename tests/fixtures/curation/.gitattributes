@@ -1,0 +1,2 @@
+# The tests hash these exact bytes (source pins): never convert them.
+* -text -diff

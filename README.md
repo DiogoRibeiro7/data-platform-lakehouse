@@ -134,12 +134,29 @@ print(resolved.path, resolved.describe()["catalog_sha256"])
 
 ### L3: Silver curation
 
-Planned.
+Declarative curation of inventoried raw files into typed, validated, content-addressed Parquet. A
+v1 recipe (JSON) declares each table: a namespaced dataset ID, the exact canonical registry paths
+it reads, one input format (CSV, gzip CSV, JSON, JSON lines, Parquet, or a JSON-stat, World Bank
+or SDMX-CSV response that a reviewed adapter flattens), typed columns with their nullability, a
+natural grain and, optionally, the expected row count. A plan checks every table against the
+pinned inventory before any data is read. Curation resolves each source through the verified raw
+cache (L1), runs the quality gates in DuckDB, writes each table to `parquet/<sha256>.parquet` and
+publishes the batch manifest, `manifests/<sha256>.json`, last, once every table has passed. The
+manifest records the registry commit, the inventory, catalogue and recipe hashes, the DuckDB
+version and each table's schema, grain, rows, sources and artifact; its SHA-256 is the batch's
+identity. An existing file is reused when its bytes match and refused otherwise. See
+[docs/generic-silver-curation.md](docs/generic-silver-curation.md).
 
 | Module | Contents | Extra |
 |---|---|---|
-| `data_platform_lakehouse.curation.generic` | generic Silver curation of inventoried raw files: plans, receipts, recipe hashes and quality gates | `duckdb` |
-| `data_platform_lakehouse.curation.cli` | the curation command | none |
+| `data_platform_lakehouse.curation.generic` | recipes and plans (`read_plan`, `Plan`, `Table`, `Column`), the provider adapters, the quality gates (`validate_silver_rows`), `curate` and `CurationError` | `duckdb`, imported by `curate`; `read_plan` needs none |
+| `data_platform_lakehouse.curation.cli` | the curation command | none for `--plan`; `duckdb` to curate |
+
+The command runs as a module (`python -m data_platform_lakehouse.curation.cli`); there is no
+console script. It keeps the lab's program name, `data-platform-lab generic-curate`, so its usage,
+messages, exit statuses and JSON output are the lab's, and the raw-data command's default cache,
+`~/.cache/dpl/raw`. Parquet bytes, and with them manifest identities, depend on the DuckDB
+version; the lock's, 2.0.1, reproduces the lab's.
 
 ### L4: generic v2 archive
 

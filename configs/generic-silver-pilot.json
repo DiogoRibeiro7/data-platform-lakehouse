@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "tables": [
+    {
+      "dataset_id": "house-techno.city_population",
+      "sources": [
+        "datasets/house-techno-origins-and-earnings-2026-12-01/raw/city_population.csv"
+      ],
+      "format": "csv",
+      "columns": [
+        {
+          "name": "city",
+          "type": "VARCHAR",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "VARCHAR",
+          "nullable": false
+        },
+        {
+          "name": "census_year",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "population",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "source_url",
+          "type": "VARCHAR",
+          "nullable": false
+        }
+      ],
+      "grain": [
+        "city",
+        "state",
+        "census_year"
+      ],
+      "expected_rows": 16
+    },
+    {
+      "dataset_id": "nypd-history.murders_year",
+      "sources": [
+        "datasets/nypd-murders-1939-2017-2026-12-03/raw/nypd_murders_1939_2017.csv"
+      ],
+      "format": "csv",
+      "columns": [
+        {
+          "name": "year",
+          "type": "INTEGER",
+          "nullable": false
+        },
+        {
+          "name": "murders",
+          "type": "BIGINT",
+          "nullable": false
+        },
+        {
+          "name": "rate_per_100k",
+          "type": "DOUBLE",
+          "nullable": false
+        },
+        {
+          "name": "population_basis",
+          "type": "BIGINT",
+          "nullable": false
+        }
+      ],
+      "grain": [
+        "year"
+      ],
+      "expected_rows": 79
+    }
+  ]
+}

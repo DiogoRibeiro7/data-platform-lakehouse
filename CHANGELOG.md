@@ -69,6 +69,19 @@ and removes the markers.
 
 <!-- L3 Silver curation: curation.generic, curation.cli -->
 
+- Added: `curation.generic`, generic Silver curation: v1 recipes planned against a pinned
+  inventory, the reviewed JSON-stat, World Bank and SDMX-CSV adapters, the quality gates, and
+  `curate`, which writes content-addressed Parquet and an immutable batch manifest with DuckDB
+  (the `duckdb` extra, imported on first use); `curation.cli`, the curation command;
+  `docs/generic-silver-curation.md` and the pilot recipe `configs/generic-silver-pilot.json`.
+- Differs from data-platform-lab: the command is a module, run with `python -m`; there is no
+  console script.
+- Kept from data-platform-lab: the recipe format and `recipe_sha256`, every message, the SQL sent
+  to DuckDB, the staging files, the receipt and manifest keys and their order, manifest identities
+  and the `parquet/` and `manifests/` layout, `DiogoRibeiro7/data`, the program name
+  `data-platform-lab generic-curate` and the default cache `~/.cache/dpl/raw`;
+  `tests/test_lab_compatibility_curation.py` freezes them, the Parquet bytes under DuckDB 2.0.1.
+
 <!-- L4 generic v2 archive: archive.generic, archive.cli and the manifest-parser loader -->
 
 <!-- L5 partitioned v3 archive: archive.partitioned, archive.partitioned_cli -->
