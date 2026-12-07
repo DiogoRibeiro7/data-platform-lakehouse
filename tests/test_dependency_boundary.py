@@ -73,6 +73,8 @@ INIT_IMPORTS: frozenset[tuple[str, str]] = frozenset(
         # parsers.
         #
         # L2 archive core: the loader that registers archive.models_v1.
+        (f"{PACKAGE}.archive", f"{PACKAGE}.archive.registry"),
+        (f"{PACKAGE}.archive", f"{PACKAGE}.archive.models_v1"),
         #
         # L4 generic v2 archive: the loader that registers the v2 manifest parser.
     )
