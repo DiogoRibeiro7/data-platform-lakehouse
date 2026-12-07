@@ -60,8 +60,7 @@ and removes the markers.
 - Differs from data-platform-lab: the v1 model definitions are frozen literals rather than built
   from curation and serving code, and `data_platform_lakehouse.archive` registers them through
   a loader on the first lookup, as the lab's package root does for its own; nothing is registered
-  at import. With no version 2 parser registered yet, a schema version 2 manifest is refused as an
-  invalid v1 manifest.
+  at import. The schema version 2 parser comes with `archive.generic` (below).
 - Kept from data-platform-lab: canonical manifest bytes and identities, the `catalog/v1`,
   `catalog/v2` and `parquet/v1` keys, the budgets, the `publish_catalogue` report, the
   `.research-` temporary files, every message, the v1 family names, `DiogoRibeiro7/data` and the
@@ -83,6 +82,23 @@ and removes the markers.
   `tests/test_lab_compatibility_curation.py` freezes them, the Parquet bytes under DuckDB 2.0.1.
 
 <!-- L4 generic v2 archive: archive.generic, archive.cli and the manifest-parser loader -->
+
+- Added: `archive.generic`, schema version 2 catalogue manifests for generic Silver batches
+  (`prepare_generic_manifest`, `from_generic` and `parse_generic_manifest`), which bind a curated
+  batch to its trusted inputs, recheck its Parquet in DuckDB (the `duckdb` extra, imported on
+  first use) and attribute every source; `archive.cli`, the archive command (`list`, `search`,
+  `load`, `archive-generic`) and the tables through which higher layers register operations; the
+  loader in `data_platform_lakehouse.archive` that registers the version 2 parser on the first
+  lookup, so a schema version 2 manifest is parsed as one; and `docs/generic-research-archive.md`.
+- Differs from data-platform-lab: the command is a module, run with `python -m`; there is no
+  console script. The lakehouse registers none of the lab's other operations (`models`,
+  `archive-gdp`, `archive-ons`, `resolve`), and `--include-partitioned` needs the partitioned
+  archive (L5).
+- Kept from data-platform-lab: v2 manifest bytes, key order and identities, the `vintage_sha256`
+  binding, the pinned metadata URLs, every message, the command's options, exit statuses and JSON
+  output, its default cache `~/.cache/data-platform-lab/research`, and `DiogoRibeiro7/data`;
+  `tests/test_lab_compatibility_generic_archive.py` freezes them, the curated Parquet under
+  DuckDB 2.0.1.
 
 <!-- L5 partitioned v3 archive: archive.partitioned, archive.partitioned_cli -->
 

@@ -160,12 +160,28 @@ version; the lock's, 2.0.1, reproduces the lab's.
 
 ### L4: generic v2 archive
 
-Planned.
+Self-describing generic Silver batches (L3) in the research archive. A schema version 2 catalogue
+manifest is the batch's curation receipt with `schema_version` 2, the receipt's SHA-256 as
+`vintage_sha256`, and the licence and attribution of every source from the registry catalogue,
+with metadata URLs pinned to the registry commit. Before anything is published, the batch is bound
+to its trusted recipe, inventory and registry catalogue, and every Parquet file is checked against
+its digest and read back in DuckDB through the curation quality gates. The catalogue is stored as
+`catalog/v2/<sha256>.json` beside the v1 catalogues, shares their `parquet/v1/<sha256>.parquet`
+artifacts, and is listed, searched, pinned and loaded by the same `DataCatalog`: the package
+registers the version 2 parser on the first lookup. See
+[docs/generic-research-archive.md](docs/generic-research-archive.md).
 
 | Module | Contents | Extra |
 |---|---|---|
-| `data_platform_lakehouse.archive.generic` | schema version 2 manifests for generic Silver tables; their parser is registered by a loader in `archive/__init__.py` | `duckdb` |
-| `data_platform_lakehouse.archive.cli` | the archive command: list, search, load and plan | none |
+| `data_platform_lakehouse.archive.generic` | schema version 2 manifests for generic Silver tables: `prepare_generic_manifest`, `from_generic` and `parse_generic_manifest`, registered by a loader in `archive/__init__.py` | `duckdb`, imported by `from_generic`; parsing needs none |
+| `data_platform_lakehouse.archive.cli` | the archive command: `list`, `search`, `load` and `archive-generic` (a plan, or publication with `--apply`) on the offline cache, a local archive or the curated storage roles, and the tables through which higher layers register more operations | none; `duckdb` for `archive-generic` |
+
+The command runs as a module (`python -m data_platform_lakehouse.archive.cli`); there is no
+console script. Its options, messages, exit statuses and JSON output are the lab's, and so is its
+default cache, `~/.cache/data-platform-lab/research`, so existing caches are reused. The lab's
+other operations (`models`, `archive-gdp`, `archive-ons` and `resolve`) need its domain models and
+article contracts: they stay with them and register through `register_report`,
+`register_archive_source` and `register_catalog_query`.
 
 ### L5: partitioned v3 archive
 

@@ -307,7 +307,107 @@ jobs:
                       raise AssertionError("curate worked without DuckDB")
                   assert not curation_output.exists()
 
-          # L4 generic v2 archive: the duckdb extra.
+          # L4 generic v2 archive: the duckdb extra. The package registers the version 2 manifest
+          # parser on the first lookup, and the archive command lists a local archive without
+          # DuckDB. With the extra, a curated batch is archived as a v2 catalogue and listed back.
+          import contextlib
+          import io
+
+          from data_platform_lakehouse.archive import cli as archive_cli
+          from data_platform_lakehouse.archive import generic as archive_generic
+          from data_platform_lakehouse.raw.inventory import read_inventory
+
+
+          def archive_command(*arguments):
+              output = io.StringIO()
+              with contextlib.redirect_stdout(output):
+                  archive_cli.main(list(arguments), environ={})
+              return json.loads(output.getvalue())
+
+
+          assert archive_catalogue._manifest_parser(2) is archive_generic.parse_generic_manifest
+          assert archive_cli.CURATED_PREFIX == "research/curated"
+          with tempfile.TemporaryDirectory() as archive_work:
+              archive_root = Path(archive_work)
+              (archive_root / "archive").mkdir()
+              archive_local = [
+                  "--backend", "local", "--archive-root", str(archive_root / "archive"),
+                  "--cache-root", str(archive_root / "reader"),
+              ]
+              assert archive_command("list", *archive_local) == {"datasets": []}
+              if extra == "duckdb":
+                  archive_csv = b"year,value\n2020,1.5\n2021,\n"
+                  archive_pin = RawPin(hashlib.sha256(archive_csv).hexdigest(), len(archive_csv))
+                  archive_path = "datasets/example/raw/0.csv"
+                  (archive_root / "cache" / "sha256").mkdir(parents=True)
+                  (archive_root / "cache" / archive_pin.key).write_bytes(archive_csv)
+                  archive_files = [{
+                      "dataset_id": "example", "path": archive_path, "sha256": archive_pin.sha256,
+                      "bytes": archive_pin.size_bytes, "key": archive_pin.key,
+                  }]
+                  (archive_root / "inventory.json").write_text(json.dumps({
+                      "commit": "0" * 40,
+                      "key_format": "sha256/<sha256 of the file bytes>",
+                      "files": archive_files,
+                  }))
+                  (archive_root / "catalog.json").write_text(json.dumps({
+                      "schema_version": 1,
+                      "datasets": [{
+                          "id": "example", "path": "datasets/example", "title": "Example",
+                          "description": "Example values", "snapshot": "2021",
+                          "source": {"publisher": "Example", "url": "https://example.org/"},
+                          "license": {
+                              "name": "CC0-1.0", "url": "https://example.org/licence",
+                              "redistribution": "allowed",
+                          },
+                      }],
+                  }))
+                  (archive_root / "recipe.json").write_text(json.dumps({
+                      "schema_version": 1,
+                      "tables": [{
+                          "dataset_id": "example.observations",
+                          "sources": [archive_path],
+                          "format": "csv",
+                          "columns": [
+                              {"name": "year", "type": "INTEGER", "nullable": False},
+                              {"name": "value", "type": "DOUBLE", "nullable": True},
+                          ],
+                          "grain": ["year"],
+                      }],
+                  }))
+                  archive_receipt = curate(
+                      read_plan(
+                          archive_root / "recipe.json",
+                          read_inventory(
+                              archive_root / "inventory.json",
+                              archive_root / "catalog.json",
+                              expected_commit="0" * 40,
+                          ),
+                      ),
+                      RawResolver(archive_root / "cache"),
+                      archive_root / "silver",
+                  )
+                  archive_selection = [
+                      "archive-generic",
+                      "--work-root", str(archive_root / "silver"),
+                      "--curation-manifest-sha256", archive_receipt["manifest_sha256"],
+                      "--recipe", str(archive_root / "recipe.json"),
+                      "--inventory-manifest", str(archive_root / "inventory.json"),
+                      "--registry-catalog", str(archive_root / "catalog.json"),
+                      "--registry-commit", "0" * 40,
+                  ]
+                  archive_plan = archive_command(*archive_selection)
+                  assert archive_plan["writes"] is False, archive_plan
+                  archive_report = archive_command(*archive_selection, *archive_local, "--apply")
+                  archive_identity = archive_report["catalog_sha256"]
+                  assert archive_identity == archive_plan["catalog_sha256"], archive_report
+                  assert archive_report["catalogue_published"] is True, archive_report
+                  assert (
+                      archive_root / "archive" / "catalog" / "v2" / f"{archive_identity}.json"
+                  ).is_file()
+                  (archive_listed,) = archive_command("list", *archive_local)["datasets"]
+                  assert archive_listed["vintage_sha256"] == archive_receipt["manifest_sha256"]
+                  assert archive_listed["registry_repository"] == "DiogoRibeiro7/data"
 
           # L5 partitioned v3 archive: the duckdb extra.
 
