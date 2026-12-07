@@ -211,7 +211,32 @@ jobs:
               absent = set().union(*others) - extras[extra]
           assert not absent & installed, sorted(absent & installed)
 
-          # L1 raw mirror (Bronze): no extra.
+          # L1 raw mirror (Bronze): no extra. A cached object resolves offline, and the mirror opens
+          # through connectors' raw-mirror-read role and S3 adapter, without sending a request.
+          import hashlib
+          import tempfile
+          from pathlib import Path
+
+          from data_platform_lakehouse.raw import cli as raw_cli
+          from data_platform_lakehouse.raw.mirror import RawPin, RawResolver
+
+          assert raw_cli.S3BlobStore is S3BlobStore
+          pin = RawPin(hashlib.sha256(b"data").hexdigest(), 4)
+          with tempfile.TemporaryDirectory() as cache:
+              (Path(cache) / pin.key).parent.mkdir()
+              (Path(cache) / pin.key).write_bytes(b"data")
+              assert RawResolver(Path(cache)).resolve(pin).transport == "cache"
+          mirror = raw_cli.open_registry_mirror(
+              None,
+              None,
+              {
+                  "DPL_MIRROR_BUCKET": "example-mirror",
+                  "DPL_MIRROR_ENDPOINT": f"https://{'0' * 32}.r2.cloudflarestorage.com",
+                  "DPL_MIRROR_ACCESS_KEY_ID": "a" * 32,
+                  "DPL_MIRROR_SECRET_ACCESS_KEY": "b" * 64,
+              },
+          )
+          assert mirror.bucket == "example-mirror"
 
           # L2 archive core: no extra.
 
