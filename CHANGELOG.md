@@ -5,6 +5,13 @@ All notable changes to this package are recorded here. Versions follow semantic 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+Adds L7, extracted from `data-platform-lab` at commit
+`41d96ffee3c3b6e59334e2a74820c529ff53e0eb` (see [PROVENANCE.md](PROVENANCE.md)). Requires
+`data-platform-core` 0.2.0, `data-platform-connectors` 0.2.0 with its `s3` extra, and DataExcept
+1.2.0. Nothing released in 0.1.0 changes.
+
 ### Added
 
 - `data_platform_lakehouse.parquet.export`, query results to verified Parquet, extracted from

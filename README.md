@@ -69,8 +69,8 @@ invalidates them; it would only produce new, valid vintages.
 
 ## Modules
 
-Each area below came from its own pull request: L1 to L6 were released in 0.1.0, and L7 is
-unreleased, for 0.2.0.
+Each area below came from its own pull request: L1 to L6 were released in 0.1.0, and L7 in
+0.2.0.
 
 ### L1: raw mirror (Bronze)
 
@@ -265,16 +265,16 @@ Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.1.0" }
+data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.2.0" }
 # or, with drivers as extras (any of duckdb, pyarrow, iceberg):
-# data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.1.0", extras = ["duckdb"] }
+# data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.2.0", extras = ["duckdb"] }
 ```
 
 pip:
 
 ```sh
-pip install "data-platform-lakehouse @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.1.0"
-pip install "data-platform-lakehouse[duckdb,iceberg] @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.1.0"
+pip install "data-platform-lakehouse @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.2.0"
+pip install "data-platform-lakehouse[duckdb,iceberg] @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.2.0"
 ```
 
 Python 3.11 to 3.14.
