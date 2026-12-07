@@ -9,9 +9,9 @@ there unmodified.
 - Source commit: `d8ad4d5172dd04691b3c634fe0d9690c249b4dc3` (`main`, "Merge pull request #180
   from DiogoRibeiro7/refactor/parquet-row-reader", 2026-12-07)
 - Licence: MIT, with the source repository's copyright notice ([LICENSE](LICENSE))
-- Depends on: `data-platform-core` `v0.2.0` and `data-platform-connectors` `v0.1.0` (with its
-  `s3` extra), which requires the same core tag. `data-platform-connectors` v0.2.0 is needed
-  only by L7.
+- Depends on: `data-platform-core` `v0.2.0` and `data-platform-connectors` `v0.2.0` (with its
+  `s3` extra), which requires the same core tag. L1 to L6 were extracted against connectors
+  `v0.1.0`; L7 needs `v0.2.0`.
 
 Treatments:
 
@@ -321,8 +321,52 @@ for every source file of this section.
 
 ## L7: export and pinned source
 
+The files were copied from the lab's `main` at `41d96ffee3c3b6e59334e2a74820c529ff53e0eb`
+("Merge pull request #185 from DiogoRibeiro7/fix/read-only-statement-whitespace", 2026-12-07).
+Neither module, nor either lab test file the tests come from, changed since the header's source
+commit: `git diff d8ad4d5 3c77d31` and `git diff 3c77d31 41d96ff` are empty for them, and the
+modules are the same Git blobs at all three commits (`e29f360` for `export.py`, `84416e6` for `source.py`).
+Line numbers on the right are the lab's at `41d96ff`. Both modules need connectors `v0.2.0`, for
+its analytical engine and Parquet row reader.
+
+Import mapping:
+
+| Lab module | Here |
+|---|---|
+| `data_platform_lab.analytical.export` | `data_platform_lakehouse.parquet.export` |
+| `data_platform_lab.publishing.source` | `data_platform_lakehouse.archive.source` |
+| `data_platform_lab.analytical.engine` (`AnalyticalEngine`) | `data_platform_connectors.analytical.engine` (connectors `v0.2.0`) |
+| `data_platform_lab.parquet_rows` (`read_parquet_rows`) | `data_platform_connectors.parquet` (connectors `v0.2.0`) |
+| `data_platform_lab.config.object_storage` (`StorageRole`, `resolve_object_store`) | `data_platform_connectors.object_storage.roles`, the module the lab's path aliases |
+| `data_platform_lab.research.catalog` (`DataCatalog`, `DatasetPin`, `ResearchDataError`) | `data_platform_lakehouse.archive.catalogue` (L2) |
+| `data_platform_lab.tables` | `data_platform_core.tables`, the module the lab's path aliases |
+
 | File here | Original path at the source commit | Treatment |
 |---|---|---|
-| `src/data_platform_lakehouse/parquet/export.py` | `python/src/data_platform_lab/analytical/export.py` | planned |
-| `src/data_platform_lakehouse/archive/source.py` | `python/src/data_platform_lab/publishing/source.py` | planned |
-| tests | `python/tests/test_analytical_engine.py`, `python/tests/test_publishing_layers.py` | planned |
+| `src/data_platform_lakehouse/parquet/export.py` | `python/src/data_platform_lab/analytical/export.py` | copied: the two import lines (18-19) name connectors' `analytical.engine` and core's `tables`; they stay in place, so no line moves. Unchanged, as the compatibility test checks: `ExportError`, a `PublicationError`, with its docstring, which names the MotherDuck command's `query --parquet-out` (connectors' `cli.motherduck` now); `ParquetExport`, its fields and its `describe()` keys in order, with `verified` always true (lines 30-46); `_content`, its refusal of duplicate column names and the content SHA-256 from `canonical_sha256` (lines 49-54); and the steps of `export_parquet` in order: the refusal of an existing target before anything else (lines 61-62), `pyarrow.parquet` imported on first use through the module global `import_module` (lines 14 and 63), the query, the content hash, the parent directories, the temporary file `.<name>.partial` beside the target (line 67), the read-back comparison of schema and content, the digest of the bytes written, the rename, the removal of the temporary file whatever happens (line 78), every message, and an `OSError` raised as `ExportError` with its context suppressed (lines 75-76). The `pyarrow` extra installs pyarrow; running a query on connectors' local engine also needs DuckDB (the `duckdb` extra) |
+| `src/data_platform_lakehouse/archive/source.py` | `python/src/data_platform_lab/publishing/source.py` | adapted: the import lines (16-23, now 16-24) name connectors' `object_storage.roles` and `parquet`, core's `tables` and `archive.catalogue`, which Ruff puts in a group of its own, so every line below moves down by one. One other change: the module docstring's lines 6-8 name `data_platform_core.tables` and `data_platform_connectors.parquet` instead of the lab's `tables` and `parquet_rows` modules. Unchanged, as the compatibility test checks: the re-exports (`PublicationError`, `Row`, `SourceTable`, `canonical_sha256`, `canonical_value` and `read_parquet_rows`, the same objects as core's and connectors'); the module globals `DataCatalog`, `DatasetPin`, `StorageRole`, `resolve_object_store`, `read_parquet_rows` and `source_from_catalog`, looked up on every call; the refusal of any backend but `cache` and `r2` (lines 41-42), the pin validated before any storage is resolved (lines 43-44), the `curated-read` role for `r2` (line 47), the table name `definition.name.replace("-", "_").lower()` (line 53), the keys from the definition's grain and the pins and size from the catalogue entry; and `resolve_pinned_source`, which raises a `ResearchDataError` (or a subclass) as a `PublicationError` with the same message and the refusal as its cause, and lets every other error through (lines 80-91). The backend name `r2` and the docstrings' "provider CLIs" are kept: they name the interface of the connectors commands that install the resolver |
+| `src/data_platform_lakehouse/parquet/__init__.py` | - | unchanged from L0: a docstring only |
+
+Left in the lab: the composition root that installs both functions into the provider commands
+(`python/src/data_platform_lab/cli/main.py`, lines 12, 43 and 67-68), `analytical/engine.py`
+(connectors' `analytical.engine` now), `publishing/cli_support.py` (connectors' `cli.support`), and
+the `analytical` and `publishing` packages, which hold them.
+
+Tests:
+
+| File here | Original path at the source commit | Treatment |
+|---|---|---|
+| `tests/test_parquet_export.py` | `python/tests/test_analytical_engine.py`, `python/tests/test_publishing_layers.py` | slice: `test_query_results_export_to_verified_parquet` (`test_analytical_engine.py`, lines 284-295) copied, with the lab file's module-level `pytest.importorskip("duckdb")` (line 27) as its first line and the engine from connectors; `test_an_export_failure_is_a_publication_error` (`test_publishing_layers.py`, lines 137-138), with core's `tables` and the module imported as `parquet_export`, because the copied test's local `export` would shadow the lab's name. New: `test_the_motherduck_command_installs_the_export`, after the lab's entry-point test (lines 119-126): connectors' `ParquetExporter` protocol accepts `export_parquet` (mypy checks the assignment) and `install_parquet_exporter` installs it |
+| `tests/test_archive_source.py` | `python/tests/test_publishing_layers.py` | slice: `test_old_import_paths_name_the_same_objects` (lines 110-116) without the MySQL publication's names, which connectors' tests check, and with the reader compared with connectors' `parquet` module instead of the lab's `parquet_rows`; `test_a_catalogue_refusal_becomes_a_publication_error` (lines 129-134), `test_a_refused_pin_keeps_its_message_and_exit_code` (lines 141-150) and `test_google_commands_reject_a_refused_pin` (lines 153-166) copied, with connectors' TiDB command and Google runtime; the TiDB test installs `resolve_pinned_source` with connectors' `install_source_resolver` for its duration (the new `installed_resolver` fixture), as the lab's entry point does on import. The other tests of that file check the lab's own layering, entry point and `cli_support`, and stay there. The fixtures were already neutral |
+| `tests/test_lab_compatibility_export_source.py` | - | new: byte-equality with the lab. The scenario code in the file (pasted verbatim) was run against the lab's `analytical/export.py` and `publishing/source.py`, with its `analytical/engine.py`, `research/catalog.py`, `parquet_rows.py` and `tables.py`, at `41d96ff` (a `git archive` export of `python/src`, with DataExcept 1.2.0, DuckDB 2.0.1 and pyarrow 26.0.1) on Python 3.11, 3.12, 3.13 and 3.14, and at the source commit on Python 3.11, which all agreed, and its results are frozen in 174 cases in 9 groups: the module globals, signatures and docstrings, the `ParquetExport` fields and the identity of every re-export; `describe()` for three reports; 34 runs of `export_parquet` with recording stand-ins for `pyarrow.parquet` (through `import_module`), the table and the engine (every call in order, the temporary name for seven targets, a relative target, the outcome, the files left, refusals of an existing target, duplicate names, non-finite and unsupported values, a read-back that differs, write and read failures of each kind, a target that appears during the write, missing pyarrow, a failing engine and a parent that is a file); 12 exports of real Arrow tables of every common type; 9 exports from the local DuckDB engine, the lab's own test query first; the `SourceTable` for each table of the v1 fixture catalogue from a cache, from a local archive through the `r2` backend (the `curated-read` role resolved by the real code with fake settings and recorded, then opened on a local store) and offline afterwards, and the Parquet reader's refusals; 17 tables built from stand-in catalogue entries (name normalisation of 13 names, the calls made, missing keys); 59 refusals of both functions, from the backend to a changed table; and the arguments `resolve_pinned_source` passes on and which errors it converts. Parquet file digests and sizes depend on the pyarrow (and DuckDB) version: they are kept under the group's `with DuckDB 2.0.1 and pyarrow 26.0.1` key and compared only under those versions; content digests, outcomes and everything else are compared with any version. All inputs are neutral, the catalogue is the committed `tests/fixtures/archive_v1`, the storage settings are fake values and no settings file is read |
+| `tests/test_dependency_boundary.py` | - | the L7 comment adds that `archive/source.py` imports no driver; L0 already allows `pyarrow` in `parquet/export.py`, for its import on first use (line 63) |
+| `tests/test_package.py` | - | the connectors pin it expects is `v0.2.0` (line 29) |
+
+Repository files:
+
+| File here | Original path at the source commit | Treatment |
+|---|---|---|
+| `pyproject.toml`, `poetry.lock` | - | `data-platform-connectors` from tag `v0.1.0` to `v0.2.0` (`7f643583bc46a3ddeacce846074cba651289b9aa`), keeping its `s3` extra, and the comment above it names `v0.2.0`. Re-locked with `poetry lock` from the 0.1.0 lock: only the connectors entry (version, extras, reference) and the content hash changed. No extra is added: Poetry cannot map an extra of this package onto one of connectors', and the drivers the two modules need, pyarrow (connectors' `parquet` extra) and DuckDB (its `duckdb` extra, for the local engine), are already this package's `pyarrow` and `duckdb` extras |
+| `.github/workflows/ci.yml` | - | the L7 section of the wheel import check, new: a refused pin raises a `PublicationError` caused by the catalogue's refusal, with or without pyarrow; with the `pyarrow` or `iceberg` extra, an Arrow table from a stand-in engine is exported, verified and renamed into place, and a table of the committed v1 fixture catalogue resolves from a cache through connectors' reader; without pyarrow, both stop at the missing driver, the export before the query runs and before anything is written |
+
+No document moves with L7.

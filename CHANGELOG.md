@@ -5,7 +5,36 @@ All notable changes to this package are recorded here. Versions follow semantic 
 
 ## [Unreleased]
 
-<!-- L7 export and pinned source (after connectors v0.2.0): parquet.export, archive.source -->
+### Added
+
+- `data_platform_lakehouse.parquet.export`, query results to verified Parquet, extracted from
+  `data-platform-lab` with only its imports changed (see [PROVENANCE.md](PROVENANCE.md)):
+  `export_parquet` writes one `SELECT` result of an analytical engine to a temporary
+  `.<name>.partial` file, reads it back with pyarrow (the `pyarrow` extra, imported on first use),
+  compares its schema and canonical content SHA-256 with the result and renames it into place,
+  never over an existing file; `ParquetExport`, whose `describe()` reports both digests; and
+  `ExportError`, a `PublicationError`.
+- `data_platform_lakehouse.archive.source`, source tables pinned to an exact catalogue version,
+  extracted with its imports and the module docstring's two module names changed:
+  `source_from_catalog` resolves catalogue and Parquet pins through `DataCatalog`, from the
+  verified cache or from the curated archive with the `curated-read` role, into a `SourceTable`
+  read with connectors' `read_parquet_rows`; `resolve_pinned_source` raises a catalogue's refusal
+  as a `PublicationError` with the same message, for the provider commands of
+  `data-platform-connectors` that install it. Core's table contract and connectors' Parquet reader
+  are re-exported, the same objects, as in the lab.
+- Byte-equality tests frozen from the lab
+  ([`tests/test_lab_compatibility_export_source.py`](tests/test_lab_compatibility_export_source.py)):
+  the `describe()` keys and their order, the temporary name, the order of the export's steps and
+  the files each case leaves, content digests, every refusal and how it is chained, the
+  `SourceTable` built from each table of the v1 fixture catalogue and from stand-in entries (name
+  normalisation included), the storage role, and the refusals of both source functions; Parquet
+  file digests under DuckDB 2.0.1 and pyarrow 26.0.1.
+
+### Changed
+
+- Requires `data-platform-connectors` 0.2.0 (with its `s3` extra), whose analytical engine and
+  Parquet row reader these modules use; it requires the same core tag, 0.2.0. No new extra: the
+  export needs the `pyarrow` extra, and connectors' local engine the `duckdb` extra as well.
 
 ## [0.1.0] - 2026-12-07
 

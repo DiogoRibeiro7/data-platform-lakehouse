@@ -568,7 +568,90 @@ jobs:
               else:
                   raise AssertionError("build_catalog worked without PyIceberg")
 
-          # L7 export and pinned source: the pyarrow extra.
+          # L7 export and pinned source: the pyarrow extra. A refused pin is a PublicationError
+          # caused by the catalogue's refusal, with or without pyarrow. With it, an Arrow table from
+          # a stand-in engine is exported, verified and renamed into place, and a table of the
+          # committed v1 fixture catalogue resolves from a cache through connectors' Parquet
+          # reader; without it, both stop at the missing driver, the export before the query runs.
+          import shutil
+
+          from data_platform_connectors import parquet as connectors_parquet
+          from data_platform_core.tables import PublicationError
+          from data_platform_lakehouse.archive import source as archive_source
+          from data_platform_lakehouse.archive.catalogue import ResearchDataError
+          from data_platform_lakehouse.parquet import export as parquet_export
+
+          assert archive_source.read_parquet_rows is connectors_parquet.read_parquet_rows
+          assert issubclass(parquet_export.ExportError, PublicationError)
+
+
+          class ExportEngine:
+              """Stands in for connectors' AnalyticalEngine: one Arrow table for any query."""
+
+              def __init__(self):
+                  self.queries = []
+
+              def arrow(self, sql, parameters):
+                  import pyarrow
+
+                  self.queries.append(sql)
+                  return pyarrow.table({"year": [2020, 2021], "value": [1.5, None]})
+
+
+          source_fixture = Path(os.environ["GITHUB_WORKSPACE"], "tests", "fixtures", "archive_v1")
+          source_pins = (
+              "ons-pay.geography_year",
+              "bd9f502d07468b8d4435083422753edaceb43c6b681dc7c459c55ef2b466b5e7",
+              "9dbf53b725f9221805ccb237ae9fa67129f3d9dfe0a42234f1ed894053449970",
+          )
+          with tempfile.TemporaryDirectory() as export_work:
+              export_root = Path(export_work)
+              shutil.copytree(source_fixture, export_root / "cache")
+              try:
+                  archive_source.resolve_pinned_source(
+                      source_pins[0], "latest", source_pins[2], backend="cache",
+                      cache_root=export_root / "cache",
+                  )
+              except PublicationError as error:
+                  assert str(error) == "Expected a complete SHA-256.", error
+                  assert isinstance(error.__cause__, ResearchDataError), error.__cause__
+              else:
+                  raise AssertionError("a refused pin resolved")
+              export_engine = ExportEngine()
+              export_target = export_root / "out" / "result.parquet"
+              if extra in {"pyarrow", "iceberg"}:
+                  export_report = parquet_export.export_parquet(
+                      export_engine, "SELECT 1", (), export_target
+                  ).describe()
+                  assert export_report["rows"] == 2, export_report
+                  assert export_report["verified"] is True, export_report
+                  export_digest = hashlib.sha256(export_target.read_bytes()).hexdigest()
+                  assert export_report["file_sha256"] == export_digest, export_report
+                  assert [path.name for path in export_target.parent.iterdir()] == [
+                      "result.parquet"
+                  ]
+                  source_table, source_size = archive_source.source_from_catalog(
+                      *source_pins, backend="cache", cache_root=export_root / "cache"
+                  )
+                  assert source_table.name == "geography_year", source_table
+                  assert (len(source_table.rows), source_size) == (5, 2427), source_size
+              else:
+                  for attempt in (
+                      lambda: parquet_export.export_parquet(
+                          export_engine, "SELECT 1", (), export_target
+                      ),
+                      lambda: archive_source.source_from_catalog(
+                          *source_pins, backend="cache", cache_root=export_root / "cache"
+                      ),
+                  ):
+                      try:
+                          attempt()
+                      except ModuleNotFoundError as error:
+                          assert error.name == "pyarrow", error
+                      else:
+                          raise AssertionError("a Parquet file was handled without pyarrow")
+                  assert export_engine.queries == [], export_engine.queries
+                  assert not export_target.parent.exists()
 
           print(f"{extra}: checked {len(names) + 1} modules from {location}")
           PY
