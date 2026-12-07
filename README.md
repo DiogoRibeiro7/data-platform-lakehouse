@@ -76,15 +76,27 @@ here. Nothing has moved yet.
 
 ### L1: raw mirror (Bronze)
 
-Planned.
+The verified, read-only mirror of the public raw registry
+([`DiogoRibeiro7/data`](https://github.com/DiogoRibeiro7/data)). An object is addressed by the
+SHA-256 of its bytes (`sha256/<digest>`), resolved from a private local cache first and read
+from the S3-compatible mirror only on a miss, and enters the cache only after its length and
+digest are verified; a corrupt cache entry fails closed and is never replaced silently. The
+inventory audit reconciles a pinned registry inventory with the mirror and never modifies it.
+See [docs/raw-registry-mirror.md](docs/raw-registry-mirror.md) and
+[docs/raw-mirror-inventory.md](docs/raw-mirror-inventory.md).
 
 | Module | Contents | Extra |
 |---|---|---|
 | `data_platform_lakehouse.raw.mirror` | content-addressed raw objects of the public registry: `RawPin`, `RawResolver`, `RawMirror`, `verify_raw_stream` and the verified raw cache | none |
-| `data_platform_lakehouse.raw.extensions` | the extension point for raw-contract resolvers | none |
-| `data_platform_lakehouse.raw.cli` | the raw-data command and `open_registry_mirror` | none |
+| `data_platform_lakehouse.raw.extensions` | the extension point for raw-contract resolvers: a higher layer registers the consumer contract format, and the lakehouse registers none | none |
+| `data_platform_lakehouse.raw.cli` | the raw-data command and `open_registry_mirror`, with connectors' `raw-mirror-read` role | none |
 | `data_platform_lakehouse.raw.inventory` | the mirror inventory and its reconciliation | none |
 | `data_platform_lakehouse.raw.inventory_cli` | the inventory command | none |
+
+The two commands run as modules (`python -m data_platform_lakehouse.raw.cli` and
+`python -m data_platform_lakehouse.raw.inventory_cli`); there are no console scripts. They keep
+the lab's program names, so their usage, messages, exit statuses and JSON output are the lab's,
+and the lab's default cache, `~/.cache/dpl/raw`, so existing caches are reused.
 
 ### L2: archive core
 
@@ -149,12 +161,20 @@ Planned.
 
 ### L6: Iceberg
 
-Planned.
+The lab's Iceberg layer, copied byte-for-byte: PyIceberg's SQL catalogue on PostgreSQL with the
+warehouse on S3-compatible storage, and a store that creates namespaces and tables idempotently,
+appends Arrow tables, counts rows and looks up values.
+[docs/iceberg-analytical-tables.md](docs/iceberg-analytical-tables.md) describes both. The lab's
+smoke command (`iceberg/cli.py`) stays in the lab with its local defaults;
+`tests/test_iceberg_integration.py` takes its steps offline, with a SQLite catalogue, and the
+[Iceberg integration workflow](.github/workflows/iceberg-integration.yml) runs them against
+disposable PostgreSQL and Garage containers. That live test runs only with its opt-in,
+`DPL_ICEBERG_LIVE=1`.
 
 | Module | Contents | Extra |
 |---|---|---|
-| `data_platform_lakehouse.iceberg.catalog` | the Iceberg catalogue configuration and its PyIceberg SQL catalogue on PostgreSQL with S3-compatible storage | `iceberg` |
-| `data_platform_lakehouse.iceberg.store` | the Iceberg table store | none |
+| `data_platform_lakehouse.iceberg.catalog` | `IcebergCatalogConfig` and `build_catalog`: the PyIceberg SQL catalogue on PostgreSQL with S3-compatible storage; PyIceberg is imported only when `build_catalog` runs | `iceberg` |
+| `data_platform_lakehouse.iceberg.store` | `IcebergTableStore`: namespaces, tables, appends, row counts and value lookups, on any catalogue with PyIceberg's methods | none |
 
 ### L7: export and pinned source
 
