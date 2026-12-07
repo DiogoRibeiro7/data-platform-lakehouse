@@ -409,7 +409,126 @@ jobs:
                   assert archive_listed["vintage_sha256"] == archive_receipt["manifest_sha256"]
                   assert archive_listed["registry_repository"] == "DiogoRibeiro7/data"
 
-          # L5 partitioned v3 archive: the duckdb extra.
+          # L5 partitioned v3 archive: the duckdb extra. The partitioned-data command and the
+          # archive command's --include-partitioned list a local archive without DuckDB. With the
+          # extra, a curated batch is split into one shard per year, published, loaded by value
+          # and listed back.
+          from data_platform_lakehouse.archive import partitioned as archive_partitioned
+          from data_platform_lakehouse.archive import partitioned_cli
+
+
+          def partitioned_command(*arguments):
+              output = io.StringIO()
+              with contextlib.redirect_stdout(output):
+                  partitioned_cli.main(list(arguments), environ={})
+              return json.loads(output.getvalue())
+
+
+          assert archive_partitioned.PARTITION_PREFIX == "catalog/v3"
+          assert partitioned_cli._store is archive_cli._store
+          with tempfile.TemporaryDirectory() as partitioned_work:
+              partitioned_root = Path(partitioned_work)
+              (partitioned_root / "archive").mkdir()
+              partitioned_local = [
+                  "--backend", "local", "--archive-root", str(partitioned_root / "archive"),
+                  "--cache-root", str(partitioned_root / "reader"),
+              ]
+              assert partitioned_command("list", *partitioned_local) == {"datasets": []}
+              assert archive_command("list", "--include-partitioned", *partitioned_local) == {
+                  "datasets": []
+              }
+              if extra == "duckdb":
+                  partitioned_csv = b"year,value\n2020,1.5\n2021,\n"
+                  partitioned_pin = RawPin(
+                      hashlib.sha256(partitioned_csv).hexdigest(), len(partitioned_csv)
+                  )
+                  partitioned_path = "datasets/example/raw/0.csv"
+                  (partitioned_root / "cache" / "sha256").mkdir(parents=True)
+                  (partitioned_root / "cache" / partitioned_pin.key).write_bytes(partitioned_csv)
+                  (partitioned_root / "inventory.json").write_text(json.dumps({
+                      "commit": "0" * 40,
+                      "key_format": "sha256/<sha256 of the file bytes>",
+                      "files": [{
+                          "dataset_id": "example", "path": partitioned_path,
+                          "sha256": partitioned_pin.sha256, "bytes": partitioned_pin.size_bytes,
+                          "key": partitioned_pin.key,
+                      }],
+                  }))
+                  (partitioned_root / "catalog.json").write_text(json.dumps({
+                      "schema_version": 1,
+                      "datasets": [{
+                          "id": "example", "path": "datasets/example", "title": "Example",
+                          "description": "Example values", "snapshot": "2021",
+                          "source": {"publisher": "Example", "url": "https://example.org/"},
+                          "license": {
+                              "name": "CC0-1.0", "url": "https://example.org/licence",
+                              "redistribution": "allowed",
+                          },
+                      }],
+                  }))
+                  (partitioned_root / "recipe.json").write_text(json.dumps({
+                      "schema_version": 1,
+                      "tables": [{
+                          "dataset_id": "example.observations",
+                          "sources": [partitioned_path],
+                          "format": "csv",
+                          "columns": [
+                              {"name": "year", "type": "INTEGER", "nullable": False},
+                              {"name": "value", "type": "DOUBLE", "nullable": True},
+                          ],
+                          "grain": ["year"],
+                      }],
+                  }))
+                  partitioned_receipt = curate(
+                      read_plan(
+                          partitioned_root / "recipe.json",
+                          read_inventory(
+                              partitioned_root / "inventory.json",
+                              partitioned_root / "catalog.json",
+                              expected_commit="0" * 40,
+                          ),
+                      ),
+                      RawResolver(partitioned_root / "cache"),
+                      partitioned_root / "silver",
+                  )
+                  partitioned_selection = [
+                      "archive",
+                      "--work-root", str(partitioned_root / "silver"),
+                      "--curation-manifest-sha256", partitioned_receipt["manifest_sha256"],
+                      "--recipe", str(partitioned_root / "recipe.json"),
+                      "--inventory-manifest", str(partitioned_root / "inventory.json"),
+                      "--registry-catalog", str(partitioned_root / "catalog.json"),
+                      "--registry-commit", "0" * 40,
+                      "--partition", "example.observations=year",
+                      "--scratch-root", str(partitioned_root),
+                  ]
+                  partitioned_plan = partitioned_command(*partitioned_selection)
+                  assert partitioned_plan["writes"] is False, partitioned_plan
+                  (partitioned_table,) = partitioned_plan["tables"]
+                  assert partitioned_table["partition_values"] == [2020, 2021], partitioned_table
+                  assert partitioned_table["shard_count"] == 2, partitioned_table
+                  partitioned_report = partitioned_command(
+                      *partitioned_selection, *partitioned_local, "--apply"
+                  )
+                  partitioned_identity = partitioned_report["catalog_sha256"]
+                  assert partitioned_identity == partitioned_plan["catalog_sha256"]
+                  assert partitioned_report["shards_published"] == 2, partitioned_report
+                  assert (
+                      partitioned_root / "archive" / "catalog" / "v3"
+                      / f"{partitioned_identity}.json"
+                  ).is_file()
+                  partitioned_loaded = partitioned_command(
+                      "load", "--dataset-id", "example.observations",
+                      "--catalog-sha256", partitioned_identity,
+                      "--partition-set-sha256", partitioned_table["partition_set_sha256"],
+                      "--partition-value", "2021", *partitioned_local,
+                  )
+                  assert partitioned_loaded["selected_values"] == [2021], partitioned_loaded
+                  assert partitioned_loaded["selected_rows"] == 1, partitioned_loaded
+                  (partitioned_listed,) = archive_command(
+                      "list", "--include-partitioned", *partitioned_local
+                  )["datasets"]
+                  assert partitioned_listed["state"] == "archived_partitioned_parquet"
 
           # L6 Iceberg: the iceberg extra.
           import os

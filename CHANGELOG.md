@@ -103,6 +103,23 @@ and removes the markers.
 
 <!-- L5 partitioned v3 archive: archive.partitioned, archive.partitioned_cli -->
 
+- Added: `archive.partitioned`, schema version 3 partitioned catalogues: shards staged in a
+  disk-backed DuckDB workspace (the `duckdb` extra, imported on first use), bisected to a byte
+  budget and checked against the original rows, published with the catalogue last, and loaded
+  by partition value through `PartitionCatalog`; `archive.partitioned_cli`, the partitioned-data
+  command; `docs/partitioned-research-archive.md`; and `tests/test_archive_s3_live.py`, an opt-in
+  test over a disposable S3-compatible service (`DPL_LAKEHOUSE_S3_LIVE=1`). The archive
+  command's `--include-partitioned` now lists and searches partitioned tables.
+- Differs from data-platform-lab: the command is a module, run with `python -m`; there is no
+  console script. The live S3 test uses the generic fixture instead of the lab's ONS fixture,
+  and no CI job runs it yet.
+- Kept from data-platform-lab: `_set_hash`, the `catalog/v3` keys, catalogue and partition-set
+  identities, shard boundaries and bisection, the SQL and DuckDB settings, the staging file
+  names, the publication and `load` reports, every message, the program name
+  `data-platform-lab partitioned-data` and the default cache
+  `~/.cache/data-platform-lab/research`; `tests/test_lab_compatibility_partitioned.py` freezes
+  them, shard digests under DuckDB 2.0.1.
+
 <!-- L6 Iceberg: iceberg.catalog, iceberg.store -->
 - Added `data_platform_lakehouse.iceberg.catalog` (`IcebergCatalogConfig`, `build_catalog`; the
   `iceberg` extra) and `data_platform_lakehouse.iceberg.store` (`IcebergTableStore`), copied
