@@ -15,11 +15,10 @@ dataset hashes, catalogue identities, partition identities and historical artifa
 No Parquet dataset is converted to Iceberg automatically: Iceberg is used for tables where
 transactional management, schema evolution or snapshot queries give a demonstrated advantage.
 
-The code is being extracted from
+The code was extracted from
 [`data-platform-lab`](https://github.com/DiogoRibeiro7/data-platform-lab) without its Git history,
 one pull request per area ([below](#modules)); [PROVENANCE.md](PROVENANCE.md) lists the source
-commit, the original path of every file and what changed. This is the scaffold: packaging, CI
-and the dependency rules, with no module moved yet. Its design and the migration it belongs to
+commit, the original path of every file and what changed. Its design and the migration it belongs to
 are described in the
 [data-platform-lab architecture records](https://github.com/DiogoRibeiro7/data-platform-lab/tree/main/docs/architecture).
 
@@ -48,11 +47,10 @@ project, bucket or host names.
 |---|---|---|
 | (none) | `data-platform-core` v0.2.0, `data-platform-connectors` v0.1.0 with its `s3` extra (boto3), `DataExcept` 1.2.0 | every module imports |
 | `duckdb` | `duckdb` >=2.0.1,<3.0 (locked at 2.0.1) | Silver curation and the v2 and v3 archives, which write and read Parquet through DuckDB |
-| `pyarrow` | `pyarrow` >=17.0.0 (locked at 26.0.1) | verified Parquet exports |
+| `pyarrow` | `pyarrow` >=17.0.0 (locked at 26.0.1) | verified Parquet exports (L7, planned for 0.2.0) |
 | `iceberg` | `pyiceberg` 0.11.1 with its `pyarrow`, `s3fs` and `sql-postgres` extras, and `psycopg[binary]` >=3.2,<4.0 | Iceberg tables in the PostgreSQL-backed SQL catalogue on S3-compatible storage |
 
-All three extras are declared now, with the constraints `data-platform-lab` uses, so that the
-pull requests below add modules without changing the dependencies. Each module's extra is listed
+All three extras use the constraints `data-platform-lab` uses. Each module's extra is listed
 with its module. The `iceberg` extra adds psycopg 3 to PyIceberg's own extras: the lab's
 catalogue URI selects SQLAlchemy's psycopg 3 dialect (`postgresql+psycopg`), while PyIceberg's
 `sql-postgres` extra installs psycopg2.
@@ -71,8 +69,8 @@ invalidates them; it would only produce new, valid vintages.
 
 ## Modules
 
-Each area arrives in its own pull request, and each pull request fills in its own subsection
-here. Nothing has moved yet.
+Each area below came from its own pull request (L1 to L6, released in 0.1.0); L7 is planned for
+0.2.0.
 
 ### L1: raw mirror (Bronze)
 
@@ -232,7 +230,7 @@ disposable PostgreSQL and Garage containers. That live test runs only with its o
 
 ### L7: export and pinned source
 
-Planned, after `data-platform-connectors` v0.2.0.
+Planned for 0.2.0, after `data-platform-connectors` v0.2.0; not in 0.1.0.
 
 | Module | Contents | Extra |
 |---|---|---|
@@ -243,10 +241,9 @@ Planned, after `data-platform-connectors` v0.2.0.
 
 Releases are annotated Git tags `vX.Y.Z` on `main`; there is no PyPI release
 ([ADR 0002](https://github.com/DiogoRibeiro7/data-platform-lab/blob/main/docs/architecture/adr/0002-package-distribution.md)).
-No version is tagged yet. Depend on a tag once there is one, and your lockfile records the
-resolved commit. The package depends on `data-platform-core` and `data-platform-connectors` by Git
-tag as well, so installing it needs Git and access to GitHub, and a project that also depends on
-core or connectors must pin the same tags.
+Depend on a tag, and your lockfile records the resolved commit. The package depends on
+`data-platform-core` and `data-platform-connectors` by Git tag as well, so installing it needs Git
+and access to GitHub, and a project that also depends on core or connectors must pin the same tags.
 
 Poetry:
 
