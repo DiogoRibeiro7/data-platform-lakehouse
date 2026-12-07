@@ -60,8 +60,7 @@ and removes the markers.
 - Differs from data-platform-lab: the v1 model definitions are frozen literals rather than built
   from curation and serving code, and `data_platform_lakehouse.archive` registers them through
   a loader on the first lookup, as the lab's package root does for its own; nothing is registered
-  at import. With no version 2 parser registered yet, a schema version 2 manifest is refused as an
-  invalid v1 manifest.
+  at import. The schema version 2 parser comes with `archive.generic` (below).
 - Kept from data-platform-lab: canonical manifest bytes and identities, the `catalog/v1`,
   `catalog/v2` and `parquet/v1` keys, the budgets, the `publish_catalogue` report, the
   `.research-` temporary files, every message, the v1 family names, `DiogoRibeiro7/data` and the
