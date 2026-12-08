@@ -17,8 +17,7 @@ _MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 _REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _PACKAGE = "http://schemas.openxmlformats.org/package/2006/relationships"
 _HEADER = (
-    '<row r="1"><c r="A1" t="s"><v>0</v></c>'
-    '<c r="B1" t="inlineStr"><is><t>value</t></is></c></row>'
+    '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>value</t></is></c></row>'
 )
 _DATA = (
     '<row r="2"><c r="A2"><v>2020</v></c><c r="B2"><v>1.5</v></c></row>'
@@ -63,8 +62,7 @@ def workbook_bytes(
         )
         archive.writestr(
             "xl/worksheets/sheet2.xml",
-            f'{prefix}<worksheet xmlns="{_MAIN}"><sheetData>{rows}</sheetData>'
-            f"{suffix}</worksheet>",
+            f'{prefix}<worksheet xmlns="{_MAIN}"><sheetData>{rows}</sheetData>{suffix}</worksheet>',
         )
     return output.getvalue()
 

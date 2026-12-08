@@ -626,9 +626,7 @@ def constants(subject: Any, work: Path) -> dict[str, Any]:
             for name in ("_IDENTIFIER", "_SDMX_CODE", "_INTEGER_TEXT", "_POSITION_KEY", "_TABLE_ID")
         },
         "_ADAPTERS": {
-            key: function.__name__
-            for key, function in g._ADAPTERS.items()
-            if key != "xlsx-flat"
+            key: function.__name__ for key, function in g._ADAPTERS.items() if key != "xlsx-flat"
         },
         "dataclasses": {
             cls.__name__: {
@@ -638,9 +636,7 @@ def constants(subject: Any, work: Path) -> dict[str, Any]:
                     if not (cls is g.Table and field.name == "sheet")
                 ],
                 "slots": [
-                    name
-                    for name in cls.__slots__
-                    if not (cls is g.Table and name == "sheet")
+                    name for name in cls.__slots__ if not (cls is g.Table and name == "sheet")
                 ],
                 "frozen": cls.__dataclass_params__.frozen,
             }

@@ -171,11 +171,7 @@ def flat_rows(path: Path, sheet: str, header: tuple[str, ...]) -> Iterator[tuple
                 if not re.fullmatch(r"[1-9][0-9]{0,6}", raw):
                     raise XlsxError("Invalid XLSX row coordinates.")
                 number = int(raw)
-                if (
-                    not previous < number <= _MAX_ROWS
-                    or parent is None
-                    or element not in parent
-                ):
+                if not previous < number <= _MAX_ROWS or parent is None or element not in parent:
                     raise XlsxError("Duplicate, unordered or out-of-range XLSX rows.")
                 values = _row(element, number, len(header), strings)
                 parent.remove(element)
