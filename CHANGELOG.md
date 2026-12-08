@@ -5,6 +5,23 @@ All notable changes to this package are recorded here. Versions follow semantic 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+Adds bounded, offline curation of flat Excel worksheets. Core and connectors remain pinned to
+0.2.0; dependencies, existing recipes and archive schemas are unchanged.
+
+### Added
+
+- The `xlsx-flat` recipe format, with an explicit worksheet name and exact ordered header.
+- Literal text, numeric and Boolean cells; sparse cells remain null. Formula results, merged
+  cells, unsupported date conversion, external worksheet relationships and malformed inputs
+  are refused.
+- Generic Silver Parquet and v2 catalogue support for Excel sources, including offline
+  regression and archive round-trip tests.
+
+Existing CSV, JSON, Parquet and provider-adapter recipes retain their previous behaviour.
+Clients must use this release or newer to read v2 catalogues containing `xlsx-flat` tables.
+
 ## [0.2.0] - 2026-12-07
 
 Adds L7, extracted from `data-platform-lab` at commit
