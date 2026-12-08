@@ -30,8 +30,18 @@ from data_platform_lakehouse.raw.inventory import read_inventory
 pytest.importorskip("duckdb")
 
 
-def _batch(root: Path) -> list[str]:
-    inventory, resolver, recipe = _fixture(root, [b"year,value\n2020,1.5\n2021,\n"])
+def _batch(
+    root: Path,
+    payload: bytes = b"year,value\n2020,1.5\n2021,\n",
+    *,
+    kind: str = "csv",
+    sheet: str | None = None,
+) -> list[str]:
+    inventory, resolver, recipe = _fixture(root, [payload], kind)
+    if sheet is not None:
+        model = json.loads(recipe.read_bytes())
+        model["tables"][0]["sheet"] = sheet
+        recipe.write_bytes(canonical(model))
     manifest = root / "inventory.json"
     manifest.write_bytes(
         canonical(

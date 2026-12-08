@@ -16,6 +16,7 @@ from importlib import import_module
 from pathlib import Path
 from typing import Protocol, cast
 
+from data_platform_lakehouse.curation.xlsx import XlsxError, flat_rows
 from data_platform_lakehouse.raw.inventory import Inventory, InventoryFile
 from data_platform_lakehouse.raw.mirror import RawResolver
 
@@ -26,7 +27,7 @@ _POSITION_KEY = re.compile(r"0|[1-9][0-9]*")
 _TABLE_ID = re.compile(r"[a-z0-9][a-z0-9-]*\.[a-z][a-z0-9_]*")
 _TYPES = {"VARCHAR", "BIGINT", "INTEGER", "DOUBLE", "BOOLEAN", "DATE", "TIMESTAMP"}
 # Provider response formats are flattened by a reviewed adapter into typed rows first.
-ADAPTED_FORMATS = {"jsonstat", "worldbank-json", "sdmx-csv"}
+ADAPTED_FORMATS = {"jsonstat", "worldbank-json", "sdmx-csv", "xlsx-flat"}
 _FORMATS = {"csv", "csv.gz", "parquet", "json", "jsonl"} | ADAPTED_FORMATS
 _MAX_RECIPE = 1024 * 1024
 _MAX_ADAPTED = 64 * 1024 * 1024
@@ -76,6 +77,7 @@ class Table:
     columns: tuple[Column, ...]
     grain: tuple[str, ...]
     expected_rows: int | None
+    sheet: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +143,10 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
     for entry in _list(raw["tables"]):
         item = _mapping(entry)
         required = {"dataset_id", "sources", "format", "columns", "grain"}
-        if not required <= set(item) or set(item) - required - {"expected_rows"}:
+        optional = {"expected_rows"}
+        if item.get("format") == "xlsx-flat":
+            optional.add("sheet")
+        if not required <= set(item) or set(item) - required - optional:
             raise CurationError("Invalid table recipe fields.")
         dataset_id = _string(item["dataset_id"])
         kind = _string(item["format"])
@@ -154,6 +159,13 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
         ):
             raise CurationError("Source paths must uniquely identify canonical inventory files.")
         columns = tuple(_column(value) for value in _list(item["columns"]))
+        sheet: str | None = None
+        if kind == "xlsx-flat":
+            sheet = _string(item.get("sheet"))
+            if not sheet.strip() or len(sheet) > 31:
+                raise CurationError("XLSX recipe requires an exact worksheet name.")
+            if any(column.kind in {"DATE", "TIMESTAMP"} for column in columns):
+                raise CurationError("Flat XLSX curation does not interpret date formats.")
         names = {column.name.casefold() for column in columns}
         if len(names) != len(columns):
             raise CurationError("Duplicate column names.")
@@ -179,6 +191,7 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
                 columns,
                 grain,
                 expected,
+                sheet,
             )
         )
     return Plan(inventory, hashlib.sha256(payload).hexdigest(), tuple(tables))
@@ -461,7 +474,27 @@ def _sdmx_rows(path: Path, table: Table) -> Iterator[dict[str, object]]:
             }
 
 
-_ADAPTERS = {"jsonstat": _jsonstat_rows, "worldbank-json": _worldbank_rows, "sdmx-csv": _sdmx_rows}
+def _xlsx_rows(path: Path, table: Table) -> Iterator[dict[str, object]]:
+    """Convert literal cells through the same typed provider adapter contract."""
+    if table.sheet is None:
+        raise CurationError("XLSX recipe requires an exact worksheet name.")
+    header = tuple(column.name for column in table.columns)
+    try:
+        for values in flat_rows(path, table.sheet, header):
+            yield {
+                column.name: _typed(value, column.kind)
+                for column, value in zip(table.columns, values, strict=True)
+            }
+    except XlsxError as exc:
+        raise CurationError(str(exc)) from exc
+
+
+_ADAPTERS = {
+    "jsonstat": _jsonstat_rows,
+    "worldbank-json": _worldbank_rows,
+    "sdmx-csv": _sdmx_rows,
+    "xlsx-flat": _xlsx_rows,
+}
 
 
 def _adapt(path: Path, table: Table, target: Path) -> None:

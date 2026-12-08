@@ -144,6 +144,8 @@ manifest records the registry commit, the inventory, catalogue and recipe hashes
 version and each table's schema, grain, rows, sources and artifact; its SHA-256 is the batch's
 identity. An existing file is reused when its bytes match and refused otherwise. See
 [docs/generic-silver-curation.md](docs/generic-silver-curation.md).
+Flat XLSX inputs are also supported through `xlsx-flat` with an explicit worksheet
+name; the reader preserves literal cells and uses no additional dependency.
 
 | Module | Contents | Extra |
 |---|---|---|

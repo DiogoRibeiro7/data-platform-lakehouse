@@ -36,7 +36,17 @@ _REPOSITORY = "DiogoRibeiro7/data"
 _RESERVED = {"gdp-resilience", "ons-pay"}
 _SOURCE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _TYPES = {"VARCHAR", "BIGINT", "INTEGER", "DOUBLE", "BOOLEAN", "DATE", "TIMESTAMP"}
-_FORMATS = {"csv", "csv.gz", "parquet", "json", "jsonl", "jsonstat", "worldbank-json", "sdmx-csv"}
+_FORMATS = {
+    "csv",
+    "csv.gz",
+    "parquet",
+    "json",
+    "jsonl",
+    "jsonstat",
+    "worldbank-json",
+    "sdmx-csv",
+    "xlsx-flat",
+}
 _RECEIPT_FIELDS = {
     "schema_version",
     "family",
