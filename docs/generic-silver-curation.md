@@ -63,7 +63,7 @@ DuckDB's explicit typed readers handle conversions; recipe authors must
 review types and source-specific missing-value semantics. Empty CSV fields
 are interpreted according to DuckDB's default null handling.
 
-Three reviewed adapters flatten provider responses into typed rows before
+Reviewed adapters flatten provider responses into typed rows before
 the same reader and quality gates run:
 
 - `jsonstat`: a JSON-stat 2.0 dataset (Eurostat API). Columns are the
@@ -78,13 +78,29 @@ the same reader and quality gates run:
   which holds text), and every other column ("Reference area", "Measure")
   is dropped. The recipe must declare every kept column, in file order.
 
+- `xlsx-flat`: one explicitly named visible worksheet in an ordinary XLSX
+  workbook. Add `"sheet": "Full data"` (the exact worksheet name) to the
+  table recipe; it is not allowed for other formats. Row one must match
+  the ordered column names exactly. Literal shared/inline text, numeric
+  and Boolean cells are supported; formatting is not interpreted.
+  Completely empty rows are omitted, and blank cells within retained
+  rows stay null. Missing measures are never converted to zeros. No
+  formulas (including cached formula results), errors, merged cells,
+  date/timestamp conversion, external worksheet links or cross-sheet
+  joins are supported. The reader opens no network connection, never
+  extracts ZIP members, refuses DTDs and limits the workbook and each
+  selected XML part to 64 MiB. This is intentionally a bounded flat
+  worksheet adapter, not a general spreadsheet engine.
+
 Adapters convert each field to its declared type and fail on anything
 ambiguous: integer text is parsed exactly, non-finite numbers are refused,
 JSON objects with repeated keys are refused, JSON-stat category positions
 must be exactly `0..size-1` and sparse cell keys canonical positions, and a
 World Bank page must be page 1 of 1 with every record present (page counts
-may be integers or decimal text). XLSX, ZIP archives, other nested structures and domain-specific
-joins or reshaping still require separate reviewed adapters.
+may be integers or decimal text). Wide/pivoted XLSX, other ZIP archives,
+nested structures and domain-specific joins or reshaping still require
+separate reviewed adapters. The selected worksheet is bound by the exact
+recipe SHA-256; existing catalogue and receipt schemas remain unchanged.
 
 ## Evidence and quality
 

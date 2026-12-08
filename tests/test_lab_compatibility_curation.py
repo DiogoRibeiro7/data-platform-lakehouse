@@ -613,9 +613,10 @@ def _inputs(subject: Any) -> dict[str, tuple[Any, ...]]:
 
 def constants(subject: Any, work: Path) -> dict[str, Any]:
     g = subject.generic
+    # Compare the extracted lab interface; new XLSX support has its own tests.
     return {
-        "ADAPTED_FORMATS": sorted(g.ADAPTED_FORMATS),
-        "_FORMATS": sorted(g._FORMATS),
+        "ADAPTED_FORMATS": sorted(g.ADAPTED_FORMATS - {"xlsx-flat"}),
+        "_FORMATS": sorted(g._FORMATS - {"xlsx-flat"}),
         "_TYPES": sorted(g._TYPES),
         "_MAX_RECIPE": g._MAX_RECIPE,
         "_MAX_ADAPTED": g._MAX_ADAPTED,
@@ -624,11 +625,23 @@ def constants(subject: Any, work: Path) -> dict[str, Any]:
             name: getattr(g, name).pattern
             for name in ("_IDENTIFIER", "_SDMX_CODE", "_INTEGER_TEXT", "_POSITION_KEY", "_TABLE_ID")
         },
-        "_ADAPTERS": {key: function.__name__ for key, function in g._ADAPTERS.items()},
+        "_ADAPTERS": {
+            key: function.__name__
+            for key, function in g._ADAPTERS.items()
+            if key != "xlsx-flat"
+        },
         "dataclasses": {
             cls.__name__: {
-                "fields": [field.name for field in fields(cls)],
-                "slots": list(cls.__slots__),
+                "fields": [
+                    field.name
+                    for field in fields(cls)
+                    if not (cls is g.Table and field.name == "sheet")
+                ],
+                "slots": [
+                    name
+                    for name in cls.__slots__
+                    if not (cls is g.Table and name == "sheet")
+                ],
                 "frozen": cls.__dataclass_params__.frozen,
             }
             for cls in (g.Column, g.Table, g.Plan)
