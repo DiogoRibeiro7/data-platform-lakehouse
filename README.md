@@ -45,7 +45,7 @@ project, bucket or host names.
 
 | Extra | Installs | Used for |
 |---|---|---|
-| (none) | `data-platform-core` v0.2.0, `data-platform-connectors` v0.2.0 with its `s3` extra (boto3), `DataExcept` 1.2.0 | every module imports |
+| (none) | `data-platform-core` v0.2.1, `data-platform-connectors` v0.2.1 with its `s3` extra (boto3), `DataExcept` 1.2.0 | every module imports |
 | `duckdb` | `duckdb` >=2.0.1,<3.0 (locked at 2.0.1) | Silver curation and the v2 and v3 archives, which write and read Parquet through DuckDB; with `pyarrow`, the queries a Parquet export runs on the local analytical engine of `data-platform-connectors` |
 | `pyarrow` | `pyarrow` >=17.0.0 (locked at 26.0.1) | verified Parquet exports of query results, and reading pinned source tables through the Parquet reader of `data-platform-connectors` |
 | `iceberg` | `pyiceberg` 0.11.1 with its `pyarrow`, `s3fs` and `sql-postgres` extras, and `psycopg[binary]` >=3.2,<4.0 | Iceberg tables in the PostgreSQL-backed SQL catalogue on S3-compatible storage |
@@ -70,7 +70,7 @@ invalidates them; it would only produce new, valid vintages.
 ## Modules
 
 Each area below came from its own pull request: L1 to L6 were released in 0.1.0, and L7 in
-0.2.0. Version 0.3.0 adds flat XLSX curation.
+0.2.0. Version 0.3.0 adds flat XLSX curation; 0.3.1 changes only the licence.
 
 ### L1: raw mirror (Bronze)
 
@@ -267,16 +267,16 @@ Poetry:
 
 ```toml
 [tool.poetry.dependencies]
-data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.3.0" }
+data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.3.1" }
 # or, with drivers as extras (any of duckdb, pyarrow, iceberg):
-# data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.3.0", extras = ["duckdb"] }
+# data-platform-lakehouse = { git = "https://github.com/DiogoRibeiro7/data-platform-lakehouse.git", tag = "v0.3.1", extras = ["duckdb"] }
 ```
 
 pip:
 
 ```sh
-pip install "data-platform-lakehouse @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.3.0"
-pip install "data-platform-lakehouse[duckdb,iceberg] @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.3.0"
+pip install "data-platform-lakehouse @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.3.1"
+pip install "data-platform-lakehouse[duckdb,iceberg] @ git+https://github.com/DiogoRibeiro7/data-platform-lakehouse.git@v0.3.1"
 ```
 
 Python 3.11 to 3.14.

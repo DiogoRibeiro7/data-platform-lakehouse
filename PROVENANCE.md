@@ -11,8 +11,9 @@ there unmodified.
 - Licence: MIT at extraction, with the source repository's copyright notice; the PolyForm
   Noncommercial License 1.0.0 since 2026-12-10 ([LICENSE](LICENSE)). Releases up to and
   including `v0.3.0` remain available under the MIT License.
-- Depends on: `data-platform-core` `v0.2.0` and `data-platform-connectors` `v0.2.0` (with its
-  `s3` extra), which requires the same core tag. L1 to L6 were extracted against connectors
+- Depends on: `data-platform-core` `v0.2.1` and `data-platform-connectors` `v0.2.1` (with its
+  `s3` extra), which requires the same core tag; both are the code of `v0.2.0`, which lakehouse
+  0.3.0 pinned. L1 to L6 were extracted against connectors
   `v0.1.0`; L7 needs `v0.2.0`.
 
 Treatments:
@@ -372,3 +373,16 @@ Repository files:
 | `.github/workflows/ci.yml` | - | the L7 section of the wheel import check, new: a refused pin raises a `PublicationError` caused by the catalogue's refusal, with or without pyarrow; with the `pyarrow` or `iceberg` extra, an Arrow table from a stand-in engine is exported, verified and renamed into place, and a table of the committed v1 fixture catalogue resolves from a cache through connectors' reader; without pyarrow, both stop at the missing driver, the export before the query runs and before anything is written |
 
 No document moves with L7.
+
+## 0.3.1 The licence
+
+Nothing was extracted. The code is that of `v0.3.0`: only the licence changed, to the PolyForm
+Noncommercial License 1.0.0 (pull request #13), with the version and the pins, which move to
+core `v0.2.1` (`11ea047d36dc5c1bc38b3950cd68f2c1568b94e3`) and connectors `v0.2.1`
+(`ceb498c094f7d2774f17a18a996bdffe5f55c9ce`), their 0.2.0 code under the same licence.
+
+| File here | Treatment |
+|---|---|
+| `pyproject.toml`, `poetry.lock`, `src/data_platform_lakehouse/__init__.py` | version 0.3.1; core and connectors `v0.2.1` |
+| `tests/test_package.py` | the pins it expects are `v0.2.1` |
+| `README.md`, `CHANGELOG.md`, `PROVENANCE.md` | the dependency table, the install examples, the 0.3.1 entry and this section |

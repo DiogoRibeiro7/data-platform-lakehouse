@@ -25,8 +25,8 @@ MODULES = sorted(
     )
 )
 SUBPACKAGES = ("raw", "archive", "curation", "iceberg", "parquet")
-CORE_PIN = "data-platform-core.git@v0.2.0"
-CONNECTORS_PIN = "data-platform-connectors.git@v0.2.0"
+CORE_PIN = "data-platform-core.git@v0.2.1"
+CONNECTORS_PIN = "data-platform-connectors.git@v0.2.1"
 DRIVERS = (
     "duckdb",
     "pyarrow",
