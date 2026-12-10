@@ -16,6 +16,16 @@ from importlib import import_module
 from pathlib import Path
 from typing import Protocol, cast
 
+from data_platform_lakehouse.curation.ameco import AMECO_COLUMNS, AmecoError, ameco_rows
+from data_platform_lakehouse.curation.oil_bulletin import (
+    PRICE_COLUMNS,
+    PRICE_SHEETS,
+    RATE_COLUMNS,
+    RATE_SHEETS,
+    OilBulletinError,
+    price_rows,
+    rate_rows,
+)
 from data_platform_lakehouse.curation.xlsx import XlsxError, flat_rows
 from data_platform_lakehouse.raw.inventory import Inventory, InventoryFile
 from data_platform_lakehouse.raw.mirror import RawResolver
@@ -27,7 +37,21 @@ _POSITION_KEY = re.compile(r"0|[1-9][0-9]*")
 _TABLE_ID = re.compile(r"[a-z0-9][a-z0-9-]*\.[a-z][a-z0-9_]*")
 _TYPES = {"VARCHAR", "BIGINT", "INTEGER", "DOUBLE", "BOOLEAN", "DATE", "TIMESTAMP"}
 # Provider response formats are flattened by a reviewed adapter into typed rows first.
-ADAPTED_FORMATS = {"jsonstat", "worldbank-json", "sdmx-csv", "xlsx-flat"}
+ADAPTED_FORMATS = {
+    "jsonstat",
+    "worldbank-json",
+    "sdmx-csv",
+    "xlsx-flat",
+    "ameco-zip",
+    "ec-oil-bulletin-prices",
+    "ec-oil-bulletin-rates",
+}
+# Formats that read one named worksheet, with the sheets each accepts (None: any name).
+_SHEETS: dict[str, frozenset[str] | None] = {
+    "xlsx-flat": None,
+    "ec-oil-bulletin-prices": PRICE_SHEETS,
+    "ec-oil-bulletin-rates": frozenset(RATE_SHEETS),
+}
 _FORMATS = {"csv", "csv.gz", "parquet", "json", "jsonl"} | ADAPTED_FORMATS
 _MAX_RECIPE = 1024 * 1024
 _MAX_ADAPTED = 64 * 1024 * 1024
@@ -144,7 +168,7 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
         item = _mapping(entry)
         required = {"dataset_id", "sources", "format", "columns", "grain"}
         optional = {"expected_rows"}
-        if item.get("format") == "xlsx-flat":
+        if item.get("format") in _SHEETS:
             optional.add("sheet")
         if not required <= set(item) or set(item) - required - optional:
             raise CurationError("Invalid table recipe fields.")
@@ -160,12 +184,15 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
             raise CurationError("Source paths must uniquely identify canonical inventory files.")
         columns = tuple(_column(value) for value in _list(item["columns"]))
         sheet: str | None = None
-        if kind == "xlsx-flat":
+        if kind in _SHEETS:
             sheet = _string(item.get("sheet"))
             if not sheet.strip() or len(sheet) > 31:
                 raise CurationError("XLSX recipe requires an exact worksheet name.")
-            if any(column.kind in {"DATE", "TIMESTAMP"} for column in columns):
-                raise CurationError("Flat XLSX curation does not interpret date formats.")
+            allowed = _SHEETS[kind]
+            if allowed is not None and sheet not in allowed:
+                raise CurationError("The worksheet is not one this adapter reads.")
+        if kind == "xlsx-flat" and any(column.kind in {"DATE", "TIMESTAMP"} for column in columns):
+            raise CurationError("Flat XLSX curation does not interpret date formats.")
         names = {column.name.casefold() for column in columns}
         if len(names) != len(columns):
             raise CurationError("Duplicate column names.")
@@ -489,11 +516,52 @@ def _xlsx_rows(path: Path, table: Table) -> Iterator[dict[str, object]]:
         raise CurationError(str(exc)) from exc
 
 
+def _fixed(table: Table, names: tuple[str, ...], adapter: str) -> dict[str, str]:
+    if tuple(column.name for column in table.columns) != names:
+        raise CurationError(f"{adapter} columns must follow the adapter's fixed schema.")
+    return {column.name: column.kind for column in table.columns}
+
+
+def _ameco_rows(path: Path, table: Table) -> Iterator[dict[str, object]]:
+    """One row per AMECO series and year with a value (``curation.ameco``)."""
+    kinds = _fixed(table, AMECO_COLUMNS, "AMECO")
+    try:
+        for values in ameco_rows(path):
+            yield {
+                name: _typed(value, kinds[name])
+                for name, value in zip(AMECO_COLUMNS, values, strict=True)
+            }
+    except AmecoError as exc:
+        raise CurationError(str(exc)) from exc
+
+
+def _oil_bulletin_rows(path: Path, table: Table) -> Iterator[dict[str, object]]:
+    """Weekly Oil Bulletin price history or rates sheet (``curation.oil_bulletin``)."""
+    if table.sheet is None:
+        raise CurationError("XLSX recipe requires an exact worksheet name.")
+    prices = table.format == "ec-oil-bulletin-prices"
+    names = PRICE_COLUMNS if prices else RATE_COLUMNS
+    kinds = _fixed(table, names, "Oil Bulletin")
+    rows: Iterator[tuple[str | None, ...]] = (
+        price_rows(path, table.sheet) if prices else rate_rows(path, table.sheet)
+    )
+    try:
+        for values in rows:
+            yield {
+                name: _typed(value, kinds[name]) for name, value in zip(names, values, strict=True)
+            }
+    except OilBulletinError as exc:
+        raise CurationError(str(exc)) from exc
+
+
 _ADAPTERS = {
     "jsonstat": _jsonstat_rows,
     "worldbank-json": _worldbank_rows,
     "sdmx-csv": _sdmx_rows,
     "xlsx-flat": _xlsx_rows,
+    "ameco-zip": _ameco_rows,
+    "ec-oil-bulletin-prices": _oil_bulletin_rows,
+    "ec-oil-bulletin-rates": _oil_bulletin_rows,
 }
 
 

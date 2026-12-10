@@ -611,12 +611,16 @@ def _inputs(subject: Any) -> dict[str, tuple[Any, ...]]:
 # Module constants and the shapes of the plan.
 
 
+# Formats added after the extraction; each has its own tests.
+_ADDED = {"xlsx-flat", "ameco-zip", "ec-oil-bulletin-prices", "ec-oil-bulletin-rates"}
+
+
 def constants(subject: Any, work: Path) -> dict[str, Any]:
     g = subject.generic
     # Compare the extracted lab interface; new XLSX support has its own tests.
     return {
-        "ADAPTED_FORMATS": sorted(g.ADAPTED_FORMATS - {"xlsx-flat"}),
-        "_FORMATS": sorted(g._FORMATS - {"xlsx-flat"}),
+        "ADAPTED_FORMATS": sorted(g.ADAPTED_FORMATS - _ADDED),
+        "_FORMATS": sorted(g._FORMATS - _ADDED),
         "_TYPES": sorted(g._TYPES),
         "_MAX_RECIPE": g._MAX_RECIPE,
         "_MAX_ADAPTED": g._MAX_ADAPTED,
@@ -626,7 +630,7 @@ def constants(subject: Any, work: Path) -> dict[str, Any]:
             for name in ("_IDENTIFIER", "_SDMX_CODE", "_INTEGER_TEXT", "_POSITION_KEY", "_TABLE_ID")
         },
         "_ADAPTERS": {
-            key: function.__name__ for key, function in g._ADAPTERS.items() if key != "xlsx-flat"
+            key: function.__name__ for key, function in g._ADAPTERS.items() if key not in _ADDED
         },
         "dataclasses": {
             cls.__name__: {
