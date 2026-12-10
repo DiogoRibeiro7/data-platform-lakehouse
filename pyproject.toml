@@ -4,7 +4,7 @@ version = "0.3.0"
 description = "Raw mirrors, Silver curation, the content-addressed Parquet archive and Iceberg tables for the data platform."
 authors = []
 readme = "README.md"
-license = "MIT"
+license = "PolyForm-Noncommercial-1.0.0"
 packages = [{ include = "data_platform_lakehouse", from = "src" }]
 
 [tool.poetry.dependencies]
