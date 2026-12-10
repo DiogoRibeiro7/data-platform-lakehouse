@@ -36,11 +36,14 @@ def _batch(
     *,
     kind: str = "csv",
     sheet: str | None = None,
+    table: dict[str, object] | None = None,
 ) -> list[str]:
     inventory, resolver, recipe = _fixture(root, [payload], kind)
-    if sheet is not None:
+    if sheet is not None or table is not None:
         model = json.loads(recipe.read_bytes())
-        model["tables"][0]["sheet"] = sheet
+        if sheet is not None:
+            model["tables"][0]["sheet"] = sheet
+        model["tables"][0].update(table or {})
         recipe.write_bytes(canonical(model))
     manifest = root / "inventory.json"
     manifest.write_bytes(

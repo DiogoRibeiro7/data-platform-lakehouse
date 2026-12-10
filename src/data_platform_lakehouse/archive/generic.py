@@ -46,6 +46,9 @@ _FORMATS = {
     "worldbank-json",
     "sdmx-csv",
     "xlsx-flat",
+    "ameco-zip",
+    "ec-oil-bulletin-prices",
+    "ec-oil-bulletin-rates",
 }
 _RECEIPT_FIELDS = {
     "schema_version",

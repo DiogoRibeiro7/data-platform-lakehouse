@@ -402,7 +402,10 @@ def constants(subject: Any, work: Path) -> dict[str, Any]:
         "source_id": generic._SOURCE_ID.pattern,
         "types": sorted(generic._TYPES),
         # The added format is covered by the new XLSX round-trip tests.
-        "formats": sorted(generic._FORMATS - {"xlsx-flat"}),
+        "formats": sorted(
+            generic._FORMATS
+            - {"xlsx-flat", "ameco-zip", "ec-oil-bulletin-prices", "ec-oil-bulletin-rates"}
+        ),
         "receipt_fields": sorted(generic._RECEIPT_FIELDS),
         "table_fields": sorted(generic._TABLE_FIELDS),
         "metadata_url": [

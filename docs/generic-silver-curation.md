@@ -80,7 +80,7 @@ the same reader and quality gates run:
 
 - `xlsx-flat`: one explicitly named visible worksheet in an ordinary XLSX
   workbook. Add `"sheet": "Full data"` (the exact worksheet name) to the
-  table recipe; it is not allowed for other formats. Row one must match
+  table recipe; only the worksheet formats accept it. Row one must match
   the ordered column names exactly. Literal shared/inline text, numeric
   and Boolean cells are supported; formatting is not interpreted.
   Completely empty rows are omitted, and blank cells within retained
@@ -91,15 +91,46 @@ the same reader and quality gates run:
   extracts ZIP members, refuses DTDs and limits the workbook and each
   selected XML part to 64 MiB. This is intentionally a bounded flat
   worksheet adapter, not a general spreadsheet engine.
+- `ec-oil-bulletin-prices` and `ec-oil-bulletin-rates`: the European
+  Commission's Weekly Oil Bulletin workbooks (`curation/oil_bulletin.py`),
+  read through the same bounded worksheet reader. Both require `"sheet"`,
+  limited to the sheets each reads. The price history ("Prices with
+  taxes", "Prices wo taxes") is wide: row 1 holds, per country, a `CTR`
+  column and that country's codes (`AT_price_with_tax_euro95`,
+  `BG_exchange_rate`), row 3 starts with `Date`, and each data row starts
+  with a whole-day Excel serial date, until the first row whose first cell
+  is not a number (the notes; no dated row may follow). Columns are fixed:
+  `date, geo, series, value`, one row per reporting week and code column,
+  null where the cell is empty; the series is the code without its country
+  prefix. A row's `CTR` cell must be the block's country code, or empty
+  with the whole block empty. The rates sheets ("VAT", "Excise duties",
+  "Other Indirect Taxes") give fixed columns `tax, geo, since, product,
+  value`: row 3 must carry the six reviewed product labels (whitespace
+  collapsed), mapped to the price history's product codes, and each
+  country row (`AT_`) its date in force and one value per product. Values
+  are numeric cells or empty; text, formulas, 1904-system workbooks and
+  merged cells are refused, except a merged title in row 1 of a rates
+  sheet.
+- `ameco-zip`: the AMECO bulk download of the European Commission
+  (`curation/ameco.py`): a ZIP of `AMECO<n>.TXT` chapter files, read in
+  chapter order, Windows-1252, semicolon-separated, header
+  `CODE;COUNTRY;SUB-CHAPTER;TITLE;UNIT` followed by consecutive years.
+  Columns are fixed: `geo, variable, country, sub_chapter, title, unit,
+  year, value`, one row per series and year with a value (`NA` is
+  skipped, trailing spaces after a value removed, anything else that is
+  not a decimal number refused). The code `<geo>.<variable>` is split at
+  its first dot; texts are kept exactly. A series can be listed in two
+  chapters, so the natural grain includes the sub-chapter. Archive
+  members, sizes and control characters are bounded and checked.
 
 Adapters convert each field to its declared type and fail on anything
 ambiguous: integer text is parsed exactly, non-finite numbers are refused,
 JSON objects with repeated keys are refused, JSON-stat category positions
 must be exactly `0..size-1` and sparse cell keys canonical positions, and a
 World Bank page must be page 1 of 1 with every record present (page counts
-may be integers or decimal text). Wide/pivoted XLSX, other ZIP archives,
-nested structures and domain-specific joins or reshaping still require
-separate reviewed adapters. The selected worksheet is bound by the exact
+may be integers or decimal text). Other wide or pivoted XLSX layouts,
+other ZIP archives, nested structures and domain-specific joins or
+reshaping still require separate reviewed adapters. The selected worksheet is bound by the exact
 recipe SHA-256; existing catalogue and receipt schemas remain unchanged.
 
 ## Evidence and quality
