@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "data-platform-lakehouse"
-version = "0.3.0"
+version = "0.3.1"
 description = "Raw mirrors, Silver curation, the content-addressed Parquet archive and Iceberg tables for the data platform."
 authors = []
 readme = "README.md"
@@ -9,10 +9,10 @@ packages = [{ include = "data_platform_lakehouse", from = "src" }]
 
 [tool.poetry.dependencies]
 python = ">=3.11,<3.15"
-# Both by Git tag (ADR 0002). Connectors v0.2.0 requires the same core tag, and must: two tags of
+# Both by Git tag (ADR 0002). Connectors v0.2.1 requires the same core tag, and must: two tags of
 # one package cannot be installed together (tests/test_package.py checks that the pins agree).
-data-platform-core = { git = "https://github.com/DiogoRibeiro7/data-platform-core.git", tag = "v0.2.0" }
-data-platform-connectors = { git = "https://github.com/DiogoRibeiro7/data-platform-connectors.git", tag = "v0.2.0", extras = ["s3"] }
+data-platform-core = { git = "https://github.com/DiogoRibeiro7/data-platform-core.git", tag = "v0.2.1" }
+data-platform-connectors = { git = "https://github.com/DiogoRibeiro7/data-platform-connectors.git", tag = "v0.2.1", extras = ["s3"] }
 # Required, with the constraint connectors uses: its errors are part of the public API.
 DataExcept = "1.2.0"
 # Drivers are optional extras, imported only by the modules that need them
