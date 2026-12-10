@@ -5,6 +5,25 @@ All notable changes to this package are recorded here. Versions follow semantic 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+Adds reviewed provider adapters for two European Commission sources. Dependencies, existing
+recipes, Parquet bytes and archive schemas are unchanged.
+
+### Added
+
+- The `ec-oil-bulletin-prices` and `ec-oil-bulletin-rates` recipe formats
+  (`curation.oil_bulletin`): the Weekly Oil Bulletin price history sheets, unpivoted to
+  `date, geo, series, value`, and the duties and taxes sheets, as `tax, geo, since, product,
+  value`, each by its fixed layout rules.
+- The `ameco-zip` recipe format (`curation.ameco`): the AMECO bulk download as one row per series
+  and year with a value, `geo, variable, country, sub_chapter, title, unit, year, value`.
+- `curation.xlsx.sheet_cells` and `excel_date`: the literal cells of a worksheet with their kinds,
+  sparse and by row, merged ranges allowed only in title rows, and whole-day dates in the 1900
+  date system. `flat_rows` reads through the same parser and behaves as before.
+- The v2 catalogue accepts the three formats. Clients must use this release or newer to read
+  catalogues containing them.
+
 ## [0.3.1] - 2026-12-10
 
 ### Changed
