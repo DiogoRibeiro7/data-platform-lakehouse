@@ -611,8 +611,9 @@ def _inputs(subject: Any) -> dict[str, tuple[Any, ...]]:
 # Module constants and the shapes of the plan.
 
 
-# Formats added after the extraction; each has its own tests.
+# Formats and Table fields added after the extraction; each has its own tests.
 _ADDED = {"xlsx-flat", "ameco-zip", "ec-oil-bulletin-prices", "ec-oil-bulletin-rates"}
+_ADDED_TABLE_FIELDS = {"sheet", "omit_rows_without"}
 
 
 def constants(subject: Any, work: Path) -> dict[str, Any]:
@@ -637,10 +638,12 @@ def constants(subject: Any, work: Path) -> dict[str, Any]:
                 "fields": [
                     field.name
                     for field in fields(cls)
-                    if not (cls is g.Table and field.name == "sheet")
+                    if not (cls is g.Table and field.name in _ADDED_TABLE_FIELDS)
                 ],
                 "slots": [
-                    name for name in cls.__slots__ if not (cls is g.Table and name == "sheet")
+                    name
+                    for name in cls.__slots__
+                    if not (cls is g.Table and name in _ADDED_TABLE_FIELDS)
                 ],
                 "frozen": cls.__dataclass_params__.frozen,
             }

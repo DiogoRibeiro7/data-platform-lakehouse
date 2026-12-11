@@ -5,6 +5,16 @@ All notable changes to this package are recorded here. Versions follow semantic 
 
 ## [Unreleased]
 
+### Added
+
+- The optional `omit_rows_without` table field of the generic Silver recipe: a list of nullable
+  columns; a row in which all of them are null is omitted before the quality gates, and
+  `expected_rows` counts the rows kept. The gates refuse any such row that remains, including
+  when the archive and partition steps re-read the Parquet. The manifest and catalogue entries
+  keep their fields (the recipe SHA-256 binds the rule), so released readers read the result.
+  `curate` adds `omitted_rows` to its result only for tables that declare the field; existing
+  recipes, results, Parquet bytes and archive schemas are unchanged.
+
 ## [0.4.0] - 2026-12-10
 
 Adds reviewed provider adapters for two European Commission sources. Dependencies, existing
