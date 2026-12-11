@@ -102,6 +102,8 @@ class Table:
     grain: tuple[str, ...]
     expected_rows: int | None
     sheet: str | None = None
+    omit_rows_without: tuple[str, ...] = ()
+    """Nullable columns: a row in which every one of them is null is omitted before the gates."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -167,7 +169,7 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
     for entry in _list(raw["tables"]):
         item = _mapping(entry)
         required = {"dataset_id", "sources", "format", "columns", "grain"}
-        optional = {"expected_rows"}
+        optional = {"expected_rows", "omit_rows_without"}
         if item.get("format") in _SHEETS:
             optional.add("sheet")
         if not required <= set(item) or set(item) - required - optional:
@@ -210,6 +212,13 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
             ):
                 raise CurationError("Expected rows must be a positive integer.")
             expected = expected_raw
+        omit: tuple[str, ...] = ()
+        if "omit_rows_without" in item:
+            omit = tuple(_string(value) for value in _list(item["omit_rows_without"]))
+            nullable = {column.name for column in columns if column.nullable}
+            # Grain columns are nonnullable, so an omitted row can never be part of the grain.
+            if len(set(omit)) != len(omit) or not set(omit) <= nullable:
+                raise CurationError("Omitted-row columns must be unique nullable columns.")
         tables.append(
             Table(
                 dataset_id,
@@ -219,6 +228,7 @@ def read_plan(recipe: Path, inventory: Inventory) -> Plan:
                 grain,
                 expected,
                 sheet,
+                omit,
             )
         )
     return Plan(inventory, hashlib.sha256(payload).hexdigest(), tuple(tables))
@@ -596,6 +606,20 @@ def _publish(source: Path, target: Path) -> None:
             raise CurationError("Existing immutable output is corrupt.") from None
 
 
+def _without_values(table: Table) -> str:
+    """The condition of a row the recipe omits: every listed column is null."""
+    return " AND ".join(f"{_identifier(name)} IS NULL" for name in table.omit_rows_without)
+
+
+def _omit_rows(connection: Connection, table: Table) -> int:
+    """Delete the rows the recipe omits and return how many there were."""
+    if not table.omit_rows_without:
+        return 0
+    before = _count(connection, "SELECT count(*) FROM silver_rows")
+    connection.execute(f"DELETE FROM silver_rows WHERE {_without_values(table)}")
+    return before - _count(connection, "SELECT count(*) FROM silver_rows")
+
+
 def validate_silver_rows(connection: Connection, table: Table) -> int:
     """Check the typed silver_rows relation against its schema and natural grain."""
     fields = connection.execute("DESCRIBE silver_rows").fetchall()
@@ -605,6 +629,10 @@ def validate_silver_rows(connection: Connection, table: Table) -> int:
     rows = _count(connection, "SELECT count(*) FROM silver_rows")
     if not rows or (table.expected_rows is not None and rows != table.expected_rows):
         raise CurationError("Empty table or unexpected row count.")
+    if table.omit_rows_without and _count(
+        connection, f"SELECT count(*) FROM silver_rows WHERE {_without_values(table)}"
+    ):
+        raise CurationError("Rows the recipe omits remain in the table.")
     invalid = [
         f"{_identifier(column.name)} IS NULL" for column in table.columns if not column.nullable
     ]
@@ -628,8 +656,11 @@ def validate_silver_rows(connection: Connection, table: Table) -> int:
 
 def _curate_table(
     connection: Connection, table: Table, resolver: RawResolver, output: Path
-) -> dict[str, object]:
-    """Materialize typed rows, enforce quality and independently verify round-trip."""
+) -> tuple[dict[str, object], int]:
+    """Materialize typed rows, enforce quality and independently verify round-trip.
+
+    Returns the table's manifest entry and the number of rows the recipe omitted.
+    """
     connection.execute("DROP TABLE IF EXISTS silver_rows")
     with tempfile.TemporaryDirectory() as adapted_dir:
         for index, source in enumerate(table.sources):
@@ -642,6 +673,7 @@ def _curate_table(
             command = "INSERT INTO silver_rows" if index else "CREATE TEMP TABLE silver_rows AS"
             connection.execute(f"{command} SELECT * FROM {scan}", [str(path)])
 
+    omitted = _omit_rows(connection, table)
     rows = validate_silver_rows(connection, table)
     grain = ", ".join(_identifier(name) for name in table.grain)
     connection.execute(
@@ -658,7 +690,8 @@ def _curate_table(
         if _count(connection, f"SELECT count(*) FROM ({difference})", [str(output)]):
             raise CurationError("Parquet values differ from the curated table.")
     digest, size = _digest(output)
-    return {
+    # The entry keeps the v1 shape every catalogue reader checks; the recipe hash binds the rule.
+    entry: dict[str, object] = {
         "dataset_id": table.dataset_id,
         "layer": "silver",
         "model_version": 1,
@@ -682,6 +715,7 @@ def _curate_table(
         "size_bytes": size,
         "artifact": f"parquet/{digest}.parquet",
     }
+    return entry, omitted
 
 
 def curate(plan: Plan, resolver: RawResolver, output_root: Path) -> dict[str, object]:
@@ -705,9 +739,13 @@ def curate(plan: Plan, resolver: RawResolver, output_root: Path) -> dict[str, ob
         with tempfile.TemporaryDirectory(dir=root) as directory:
             stage = Path(directory)
             tables: list[dict[str, object]] = []
+            omitted: dict[str, int] = {}
             for index, table in enumerate(plan.tables):
                 stage_path = stage / f"{index}.parquet"
-                tables.append(_curate_table(connection, table, resolver, stage_path))
+                entry, count = _curate_table(connection, table, resolver, stage_path)
+                tables.append(entry)
+                if table.omit_rows_without:
+                    omitted[table.dataset_id] = count
             manifest: dict[str, object] = {
                 "schema_version": 1,
                 "family": "generic-silver",
@@ -726,11 +764,15 @@ def curate(plan: Plan, resolver: RawResolver, output_root: Path) -> dict[str, ob
             manifest_path.write_bytes(payload)
             relative = f"manifests/{identity}.json"
             _publish(manifest_path, root / relative)
-            return {
+            result: dict[str, object] = {
                 "manifest_sha256": identity,
                 "manifest": relative,
                 "table_count": len(tables),
                 "tables": tables,
             }
+            # Only a recipe that omits rows adds the key, so existing results keep their bytes.
+            if omitted:
+                result["omitted_rows"] = omitted
+            return result
     finally:
         connection.close()

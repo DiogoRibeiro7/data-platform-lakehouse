@@ -133,12 +133,32 @@ other ZIP archives, nested structures and domain-specific joins or
 reshaping still require separate reviewed adapters. The selected worksheet is bound by the exact
 recipe SHA-256; existing catalogue and receipt schemas remain unchanged.
 
+### Omitting rows without values
+
+A table may add `"omit_rows_without": ["gdppc", "pop"]`: a nonempty list of
+distinct nullable columns of its model. After the rows are typed and before
+the quality gates, a row in which every listed column is null is omitted; a
+row with a value in any of them is kept unchanged. Grain columns are
+nonnullable and so can never be listed. Use it for sources that lay out a
+complete grid with blank cells where nothing was estimated (the Maddison
+Project's "Full data" sheet lists every country for every year that any
+country has), so that the table holds observations rather than the grid.
+
+`expected_rows` then counts the rows kept. The rule is bound by the exact
+recipe SHA-256, like the worksheet; the manifest and catalogue entries keep
+their existing fields, so released readers read the result. The curation
+result (`curate` and the `generic-curate` output) adds `omitted_rows`, the
+number omitted per table, only for tables that declare the rule, so the
+results of other recipes keep their bytes.
+
 ## Evidence and quality
 
 All selected bytes resolve through the existing SHA-256 verified raw cache.
 Quality gates require the declared output schema, nonempty rows, optional
 expected row count, nonnull required fields, finite floating-point values
-and unique natural grain. Every Parquet output is checked for row counts
+and unique natural grain, and, for a table that omits rows without values,
+that no such row remains (checked again when the archive and partition
+steps re-read the Parquet). Every Parquet output is checked for row counts
 and two-way multiset equality against the typed source table.
 
 Each batch stages files before publication. Successful artifacts are

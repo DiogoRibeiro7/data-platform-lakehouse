@@ -20,6 +20,6 @@ Accepted dataset versions are immutable, every manifest version stays readable, 
 dataset is converted to Iceberg automatically.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = ["__version__"]
