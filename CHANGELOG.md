@@ -5,6 +5,12 @@ All notable changes to this package are recorded here. Versions follow semantic 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+Lets a recipe omit rows that have no value in listed columns. Dependencies, existing recipes and
+results, Parquet bytes and archive schemas are unchanged. The field adds nothing to a catalogue, so
+any reader that accepts the table's format reads one curated with it (checked with 0.4.0).
+
 ### Added
 
 - The optional `omit_rows_without` table field of the generic Silver recipe: a list of nullable
